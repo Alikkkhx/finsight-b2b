@@ -59,8 +59,8 @@ Customer Service, SLA, FX, прогнозы и интеграции с core bank
 
 | Компонент | Решение v1.2 |
 |---|---|
-| Web | Next.js App Router, strict TypeScript, Tailwind, shadcn/ui, ECharts, TanStack Query, React Hook Form, Zod, Lucide. |
-| API | Python 3.12+ с фиксацией minor при Phase 0; FastAPI, Pydantic v2, SQLAlchemy 2, Alembic. |
+| Web | Node.js 24.22.2; планируются Next.js App Router, strict TypeScript, Tailwind, shadcn/ui, ECharts, TanStack Query, React Hook Form, Zod, Lucide. |
+| API | Python 3.14.10 (выбран в пределах исходного требования 3.12+); планируются FastAPI, Pydantic v2, SQLAlchemy 2, Alembic. |
 | Расчёты | PostgreSQL NUMERIC и Python Decimal; SQL-агрегации, стандартный CSV reader и openpyxl для XLSX. Polars добавляется только при подтверждённой потребности обработки, с тестом Decimal. Pandas/NumPy не являются обязательными зависимостями демо. |
 | Persistence | PostgreSQL; Redis как broker/cache; Celery workers из того же backend-кода. |
 | Объекты | S3 adapter; SeaweedFS в single-node режиме для локального демо; SDK без зависимости от внутреннего API конкретного сервера. |
@@ -70,7 +70,7 @@ Customer Service, SLA, FX, прогнозы и интеграции с core bank
 
 ML-зависимости scikit-learn/XGBoost/SHAP отложены. Shapley decomposition нескольких детерминированных факторов не требует библиотеки SHAP или обучаемой модели. Не добавлять Kafka, Kubernetes, vector DB, отдельный agent framework, Nx/Turbo без новой обоснованной потребности.
 
-Версии пакетов, runtimes и container images фиксируются в Phase 0 после совместной сборки; используются lockfiles, image tags/digests и frozen install. Это намеренная граница реализации: настоящий lockfile нельзя заменить перечнем предположительно совместимых версий в ТЗ.
+Runtime/tooling версии и настоящие pnpm/uv lockfiles введены в шаге 0.2: [development](development.md), [ADR-0008](decisions/0008-workspace-toolchain.md). Версии приложения и container images фиксируются вместе с реализацией соответствующих компонентов Phase 0 после проверки совместимости; используются lockfiles, image tags/digests и frozen/locked install. Установка инструментов не объявляется совместной сборкой ещё отсутствующего приложения.
 
 SeaweedFS выбран для демо как S3-сервер с документированным single-node запуском и Apache-2.0 лицензией. Проверка Put/Get/Head/Delete и обязательной аутентификации входит в Phase 0; производственная пригодность банковского контура отдельно не заявляется. [Официальный SeaweedFS](https://github.com/seaweedfs/seaweedfs). Основание изменения исходного стека: [MinIO community](https://github.com/minio/minio) архивирован 25.04.2026 и сообщает о прекращении поддержки.
 
@@ -90,7 +90,7 @@ PostgreSQL — источник долговечных состояний. Redis
 
 **4. Monorepo**
 
-Целевая структура: на шаге 0.1 существуют только документы и средство их проверки. Каталоги приложения и инфраструктуры создаются отдельными следующими шагами.
+Целевая структура: после 0.2 существуют документы, минимальные workspaces web/API/contracts, каталоги data/synthetic и infra/docker с описанием назначения, manifests/lockfiles и scripts проверок. Исходное приложение, миграции, Docker и CI создаются отдельными следующими шагами.
 
 ```text
 finsight-b2b/

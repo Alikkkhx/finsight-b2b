@@ -1,0 +1,29 @@
+[project]
+name = "finsight-workspace"
+version = "0.0.0"
+description = "Development tooling for the FinSight AI monorepo"
+requires-python = ">=3.14,<3.15"
+dependencies = []
+
+[dependency-groups]
+dev = ["ruff==0.17.3"]
+
+[tool.uv]
+required-version = "==0.13.6"
+package = false
+add-bounds = "exact"
+
+[tool.uv.workspace]
+members = ["apps/api"]
+
+[[tool.uv.index]]
+name = "pypi"
+url = "https://pypi.org/simple"
+default = true
+
+[tool.ruff]
+target-version = "py314"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP"]

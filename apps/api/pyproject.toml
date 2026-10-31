@@ -1,0 +1,9 @@
+[project]
+name = "finsight-api"
+version = "0.0.0"
+description = "Reserved backend workspace for the FinSight AI modular monolith"
+requires-python = ">=3.14,<3.15"
+dependencies = []
+
+[tool.uv]
+package = false

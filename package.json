@@ -1,0 +1,22 @@
+{
+  "name": "finsight-b2b",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.28.10",
+  "engines": {
+    "node": "24.22.2",
+    "pnpm": "11.28.10"
+  },
+  "scripts": {
+    "check:toolchain": "node scripts/check-toolchain.ts && uv run --locked python scripts/check_workspace.py",
+    "check:types": "tsc --project tsconfig.tools.json",
+    "check:python": "uv run --locked ruff check . && uv run --locked ruff format --check .",
+    "check:docs": "uv run --locked python docs/validation/check_documents.py",
+    "check": "pnpm run check:toolchain && pnpm run check:types && pnpm run check:python && pnpm run check:docs"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "typescript": "6.0.3"
+  }
+}

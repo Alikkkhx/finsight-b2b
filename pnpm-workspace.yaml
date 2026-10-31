@@ -1,0 +1,10 @@
+packages:
+  - apps/web
+  - packages/contracts
+
+engineStrict: true
+saveExact: true
+strictPeerDependencies: true
+# No dependency lifecycle scripts are needed by the current tooling.
+# Review native build requirements when adding a real application dependency.
+ignoreScripts: true

@@ -1,6 +1,6 @@
 **Архитектура FinSight AI**
 
-Дата: 01.11.2026. Статус: принятая рабочая архитектура демо, реализация ещё не начата. Требования: [ТЗ v1.2](../TECHNICAL_SPEC.md). Обоснования: [ADR](../decisions/README.md).
+Дата: 01.11.2026. Статус: принятая рабочая архитектура демо; workspaces/tooling созданы в 0.2, приложение ещё не реализовано. Требования: [ТЗ v1.2](../TECHNICAL_SPEC.md). Обоснования: [ADR](../decisions/README.md).
 
 Два пользовательских результата: расследовать невыполнение плана выдач и объяснить наблюдаемое изменение числа/доли клиентов с DPD30+. Оба должны воспроизводиться из сохранённых версий без LLM. Сотрудник видит расчёты, источники и границы выводов; система не принимает кредитные решения.
 
@@ -56,6 +56,6 @@ Run для нескольких филиалов хранит явный manifes
 
 **Хранение и отказы.** PostgreSQL хранит версии, результаты и job/outbox state. Redis — транспорт/cache. Приватное S3 хранит оригиналы и PDF. Commit job+outbox атомарен; dispatcher/recovery и worker idempotency компенсируют разрыв между БД и брокером. Нет обещания exactly-once delivery. Cancel/complete race разрешается до финального commit.
 
-**Развёртывание демо.** Next.js, API и worker плюс PostgreSQL, Redis, SeaweedFS в Compose. Один origin для web/API; инфраструктурные endpoints не публикуются наружу по умолчанию. Runtime/lockfile/image версии проверяются в следующих шагах, а не угадываются в документации. Для synthetic local HTTP допустимо явное development исключение; pilot profile потребует TLS, encryption, approved data perimeter и операционные проверки.
+**Развёртывание демо.** Next.js, API и worker плюс PostgreSQL, Redis, SeaweedFS в Compose. Один origin для web/API; инфраструктурные endpoints не публикуются наружу по умолчанию. Runtime/tooling версии закреплены в 0.2, остальные зависимости и image versions проверяются вместе с вводом соответствующих компонентов. Для synthetic local HTTP допустимо явное development исключение; pilot profile потребует TLS, encryption, approved data perimeter и операционные проверки.
 
 Цели p95/импорта/run и backup RPO/RTO определены в [ТЗ §17](../TECHNICAL_SPEC.md#section-17), но ещё не измерены. Одноузловое демо имеет ограничение доступности и не обещает банковский SLA. Главные риски: качество/сопоставимость источников, полнота customer identity, обход scope и неидемпотентные повторения задач; каждому соответствуют отрицательные приёмочные проверки.

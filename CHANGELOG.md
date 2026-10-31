@@ -1,5 +1,11 @@
 **История изменений**
 
+**01.11.2026 — шаг 0.2, workspaces и зависимости**
+
+- Добавлены минимальные pnpm/uv workspaces, runtime pins и lockfiles; приложения и инфраструктурные сервисы остаются следующими шагами.
+- Настроены exact versions, strict tooling checks, Git/editor conventions и исключения локальных данных.
+- Добавлены [development](docs/development.md), ADR-0008 и [отчёт проверок 0.2](docs/validation/step-0.2.md); текущие статусы README/AGENTS/плана синхронизированы.
+
 **01.11.2026 — шаг 0.1, документальная основа**
 
 - Объединены ТЗ v1.1 и актуальные требования README в `docs/TECHNICAL_SPEC.md` v1.2: оба расследовательских сценария, customer/payment sources, scope/detail permissions, API и приёмка.

@@ -1,0 +1,33 @@
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Dependencies, generated files and caches
+node_modules/
+.venv/
+.next/
+dist/
+build/
+out/
+__pycache__/
+*.py[cod]
+.ruff_cache/
+.pytest_cache/
+.mypy_cache/
+.cache/
+coverage/
+.coverage
+htmlcov/
+playwright-report/
+test-results/
+data/synthetic/generated/
+*.log
+
+# Local editor/OS files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
