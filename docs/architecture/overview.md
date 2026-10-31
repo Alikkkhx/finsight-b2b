@@ -1,0 +1,61 @@
+**Архитектура FinSight AI**
+
+Дата: 01.11.2026. Статус: принятая рабочая архитектура демо, реализация ещё не начата. Требования: [ТЗ v1.2](../TECHNICAL_SPEC.md). Обоснования: [ADR](../decisions/README.md).
+
+Два пользовательских результата: расследовать невыполнение плана выдач и объяснить наблюдаемое изменение числа/доли клиентов с DPD30+. Оба должны воспроизводиться из сохранённых версий без LLM. Сотрудник видит расчёты, источники и границы выводов; система не принимает кредитные решения.
+
+```mermaid
+flowchart TD
+    User[Пользователь] --> Web[Next.js]
+    Web --> API[FastAPI: identity и авторизация]
+    API --> Ingestion[Ingestion и Data Quality]
+    API --> Investigation[Investigation service]
+    API --> AI[AI orchestrator]
+    AI --> Tools[Typed tools и permissions]
+    Tools --> Investigation
+    AI -. разрешённые агрегаты .-> Provider[LLM adapter]
+    Investigation --> Analytics[KPI и Credit Risk]
+    Analytics --> PG[(PostgreSQL)]
+    Investigation --> Evidence[Runs, calculations, evidence]
+    Evidence --> PG
+    Evidence --> Reports[Reports]
+    Reports --> Storage[(Private S3)]
+    Ingestion --> Storage
+    Ingestion --> PG
+    API --> Jobs[Jobs и outbox в PostgreSQL]
+    Jobs --> Dispatcher[Dispatcher и recovery]
+    Dispatcher --> Redis[(Redis)]
+    Redis --> Worker[Celery: тот же backend-код]
+    Worker --> Ingestion
+    Worker --> Investigation
+    Worker --> Reports
+```
+
+**Границы ответственности.**
+
+| Модуль | Владеет | Не делает |
+|---|---|---|
+| auth / organizations / branches | Identity, sessions, RBAC/grants/permissions, организации и справочники | Не выдаёт platform operator автоматический доступ к банковским данным |
+| ingestion / data_quality | Сырые файлы, mapping, canonical/versioned facts и release validation | Не публикует невалидную часть набора и не рассчитывает альтернативные финансовые KPI |
+| kpi | Definitions/targets, sales/calendars/cohorts, calculations и сравнения | Не обращается к LLM и не исполняет пользовательскую формулу |
+| credit_risk | Loan/customer metrics, transitions, cohort/payment checks | Не ведёт клиентские счета и не переписывает источник DPD |
+| investigations | Run snapshot, план проверок, findings/evidence | Не превращает association в причинный факт |
+| ai | Intent/tools, provider policy, typed claims validation | Не имеет прямого SQL/shell/URL доступа и не расширяет scope |
+| reports | Документ из run, classification, checksum и защищённая выдача | Не пересчитывает историю по текущему mutable latest |
+| audit | Append-only операционные события без raw secrets/строк | Не становится источником банковских фактов |
+
+Один backend codebase и один набор доменных сервисов. HTTP и worker являются адаптерами вызова этих сервисов. `analytics/` содержит чистые общие примитивы; каждый KPI имеет одного владельца. Вызовы между модулями — через services/DTO, без обхода прав чужим repository. Web использует OpenAPI-generated client, а финансовая истина остаётся на backend.
+
+**Путь одного результата.** Приватный файл → dataset version/mapping → quality report → staging → validated release → атомарная публикация → frozen run manifest/target/definition → calculation → evidence/finding → report. Новые источники создают новую версию. Удаление по retention учитывает ссылки и восстановление; старый run не использует автоматически новую методику.
+
+Run для нескольких филиалов хранит явный manifest branch→release. Для customer counts нужны согласованные tenant-stable keys, даты и criterion. Scope накладывается на кредиты до вычисления customer flags/dedup. На уровне клиента не создаётся глобальный флаг, доступный всем филиалам.
+
+**Контекст и границы доверия.** Actor/tenant/branch scopes формирует backend после проверки identity. Каждая API/worker transaction устанавливает tenant context через SET LOCAL; runtime DB role не обходит RLS. Branch predicates, customer_evidence permission, report classification и cache keys проверяются дополнительно. Владение UUID или наличие одного доступного кредита не открывает чужой объект.
+
+Внешние файлы и текстовые labels — данные. LLM использует только явно разрешённые tools/aggregates; ошибки модели возвращают deterministic result. Data detail и pseudo-identifiers не отправляются внешнему провайдеру по умолчанию. Документ renderer получает escaped local HTML/resources и не ходит во внешнюю сеть.
+
+**Хранение и отказы.** PostgreSQL хранит версии, результаты и job/outbox state. Redis — транспорт/cache. Приватное S3 хранит оригиналы и PDF. Commit job+outbox атомарен; dispatcher/recovery и worker idempotency компенсируют разрыв между БД и брокером. Нет обещания exactly-once delivery. Cancel/complete race разрешается до финального commit.
+
+**Развёртывание демо.** Next.js, API и worker плюс PostgreSQL, Redis, SeaweedFS в Compose. Один origin для web/API; инфраструктурные endpoints не публикуются наружу по умолчанию. Runtime/lockfile/image версии проверяются в следующих шагах, а не угадываются в документации. Для synthetic local HTTP допустимо явное development исключение; pilot profile потребует TLS, encryption, approved data perimeter и операционные проверки.
+
+Цели p95/импорта/run и backup RPO/RTO определены в [ТЗ §17](../TECHNICAL_SPEC.md#section-17), но ещё не измерены. Одноузловое демо имеет ограничение доступности и не обещает банковский SLA. Главные риски: качество/сопоставимость источников, полнота customer identity, обход scope и неидемпотентные повторения задач; каждому соответствуют отрицательные приёмочные проверки.

@@ -1,0 +1,225 @@
+{
+  "spec_version": "1.2",
+  "status": "requirements_oracle_not_implementation_test_result",
+  "seed": 20261031,
+  "currency": "KZT",
+  "timezone": "Asia/Almaty",
+  "sales": {
+    "organization_code": "A",
+    "branch_code": "17",
+    "period_start_local": "2026-10-01",
+    "period_end_exclusive_local": "2026-11-01",
+    "plan_funded_applications": 100,
+    "actual_funded_applications": 80,
+    "plan_mean_amount": "1000000.00",
+    "actual_mean_amount": "900000.00",
+    "plan_volume": "100000000.00",
+    "actual_volume": "72000000.00",
+    "achievement_percent": "72.00",
+    "variance_amount": "-28000000.00",
+    "variance_percent": "-28.00",
+    "shapley_count_contribution": "-19000000.00",
+    "shapley_mean_amount_contribution": "-9000000.00",
+    "shapley_residual": "0.00",
+    "products": [
+      {
+        "code": "A",
+        "plan_volume": "60000000.00",
+        "actual_funded_applications": 50,
+        "actual_mean_amount": "840000.00",
+        "actual_volume": "42000000.00",
+        "variance_amount": "-18000000.00"
+      },
+      {
+        "code": "B",
+        "plan_volume": "40000000.00",
+        "actual_funded_applications": 30,
+        "actual_mean_amount": "1000000.00",
+        "actual_volume": "30000000.00",
+        "variance_amount": "-10000000.00"
+      }
+    ]
+  },
+  "risk_boundary_fixture": {
+    "is_separate_from_demo_portfolio": true,
+    "loans": [
+      {
+        "loan_key": "R1",
+        "outstanding_balance": "100000.00",
+        "days_past_due": 0,
+        "loan_status": "active"
+      },
+      {
+        "loan_key": "R2",
+        "outstanding_balance": "200000.00",
+        "days_past_due": 29,
+        "loan_status": "active"
+      },
+      {
+        "loan_key": "R3",
+        "outstanding_balance": "300000.00",
+        "days_past_due": 30,
+        "loan_status": "active"
+      },
+      {
+        "loan_key": "R4",
+        "outstanding_balance": "400000.00",
+        "days_past_due": 90,
+        "loan_status": "active"
+      }
+    ],
+    "total_outstanding": "1000000.00",
+    "dpd30_outstanding": "700000.00",
+    "dpd30_balance_percent": "70.00",
+    "dpd30_count_percent": "50.00",
+    "dpd90_outstanding": "400000.00",
+    "dpd90_balance_percent": "40.00",
+    "dpd90_count_percent": "25.00"
+  },
+  "customer_transitions": {
+    "date_start": "2026-09-30",
+    "date_end": "2026-10-31",
+    "criterion": "DPD30+",
+    "scope": [
+      "A/17"
+    ],
+    "active_start": 400,
+    "active_end": 500,
+    "problematic_start": 40,
+    "problematic_end": 55,
+    "rate_start_percent": "10.00",
+    "rate_end_percent": "11.00",
+    "rate_change_percentage_points": "1.00",
+    "count_growth_percent": "37.50",
+    "onsets": 18,
+    "first_observed": 12,
+    "recurrent": 6,
+    "problematic_entrants": 7,
+    "recoveries_in_common_portfolio": 8,
+    "problematic_exits": 2,
+    "all_entrants": 102,
+    "all_exits": 2,
+    "groups": [
+      {
+        "name": "persisting",
+        "start": "problematic",
+        "end": "problematic",
+        "count": 30
+      },
+      {
+        "name": "recovered",
+        "start": "problematic",
+        "end": "healthy",
+        "count": 8
+      },
+      {
+        "name": "exited",
+        "start": "problematic",
+        "end": "outside",
+        "count": 2
+      },
+      {
+        "name": "first_observed",
+        "start": "healthy",
+        "end": "problematic",
+        "count": 12
+      },
+      {
+        "name": "recurrent",
+        "start": "healthy",
+        "end": "problematic",
+        "count": 6
+      },
+      {
+        "name": "healthy",
+        "start": "healthy",
+        "end": "healthy",
+        "count": 342
+      },
+      {
+        "name": "healthy_entrants",
+        "start": "outside",
+        "end": "healthy",
+        "count": 95
+      },
+      {
+        "name": "problematic_entrants",
+        "start": "outside",
+        "end": "problematic",
+        "count": 7
+      }
+    ]
+  },
+  "scope_fixture": {
+    "organization": "A",
+    "loans": [
+      {
+        "customer": "C1",
+        "loan": "L1",
+        "branch": "17",
+        "dpd": 40
+      },
+      {
+        "customer": "C1",
+        "loan": "L2",
+        "branch": "17",
+        "dpd": 35
+      },
+      {
+        "customer": "C1",
+        "loan": "L3",
+        "branch": "16",
+        "dpd": 90
+      },
+      {
+        "customer": "C2",
+        "loan": "L4",
+        "branch": "17",
+        "dpd": 0
+      },
+      {
+        "customer": "C2",
+        "loan": "L5",
+        "branch": "16",
+        "dpd": 90
+      }
+    ],
+    "branch_17": {
+      "active_customers": 2,
+      "problematic_customers": 1,
+      "delinquent_loans": 2,
+      "max_dpd": {
+        "C1": 40,
+        "C2": 0
+      }
+    },
+    "all_branches": {
+      "active_customers": 2,
+      "problematic_customers": 2
+    }
+  },
+  "payment_fixture": {
+    "principal_due": "100000.00",
+    "due_date": "2026-10-15",
+    "as_of": "2026-10-31",
+    "payments": [
+      {
+        "date": "2026-10-14",
+        "amount": "60000.00",
+        "allocated": "60000.00"
+      },
+      {
+        "date": "2026-10-20",
+        "amount": "20000.00",
+        "allocated": "20000.00"
+      }
+    ],
+    "paid_at_due": "60000.00",
+    "remaining_at_due": "40000.00",
+    "paid_at_as_of": "80000.00",
+    "remaining_at_as_of": "20000.00",
+    "unallocated": "0.00",
+    "source_snapshot_dpd": 16,
+    "source_dpd_is_not_recomputed": true
+  }
+}
