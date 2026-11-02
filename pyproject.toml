@@ -6,7 +6,7 @@ requires-python = ">=3.14,<3.15"
 dependencies = []
 
 [dependency-groups]
-dev = ["pytest==9.2.0", "ruff==0.17.3"]
+dev = ["httpx2==2.16.0", "pytest==9.2.0", "ruff==0.17.3"]
 
 [tool.uv]
 required-version = "==0.13.6"

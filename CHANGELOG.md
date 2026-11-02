@@ -1,5 +1,11 @@
 **История изменений**
 
+**02.11.2026 — шаг 0.4, FastAPI foundation**
+
+- Реализованы factory/lifespan, typed settings, live/ready с runtime PostgreSQL query, safe errors и JSON logs с server request_id.
+- Закреплены версии API и поддерживаемого TestClient transport; добавлены tests и локальная команда dev:api.
+- Запуск/contracts: [runtime](docs/api/runtime.md). Проверки и ограничения: [step-0.4](docs/validation/step-0.4.md). TS client pipeline 0.5 не начат.
+
 **02.11.2026 — шаг 0.3, database foundation**
 
 - Подготовлены PostgreSQL 18.6 с image digest, private Compose и opt-in loopback override, отдельные runtime/migration roles и локальные credential files.

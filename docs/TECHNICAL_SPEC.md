@@ -60,7 +60,7 @@ Customer Service, SLA, FX, прогнозы и интеграции с core bank
 | Компонент | Решение v1.2 |
 |---|---|
 | Web | Node.js 24.22.2; планируются Next.js App Router, strict TypeScript, Tailwind, shadcn/ui, ECharts, TanStack Query, React Hook Form, Zod, Lucide. |
-| API | Python 3.14.10 (выбран в пределах исходного требования 3.12+); планируются FastAPI, Pydantic v2, SQLAlchemy 2, Alembic. |
+| API | Python 3.14.10 (в пределах исходного требования 3.12+), FastAPI 0.162.0, Pydantic 2.14.2/settings 2.16.2, Uvicorn 0.54.0, SQLAlchemy 2.1.6, Alembic 1.20.1. Реализованный объём — HTTP/database foundation, не предметные модули. |
 | Расчёты | PostgreSQL NUMERIC и Python Decimal; SQL-агрегации, стандартный CSV reader и openpyxl для XLSX. Polars добавляется только при подтверждённой потребности обработки, с тестом Decimal. Pandas/NumPy не являются обязательными зависимостями демо. |
 | Persistence | PostgreSQL; Redis как broker/cache; Celery workers из того же backend-кода. |
 | Объекты | S3 adapter; SeaweedFS в single-node режиме для локального демо; SDK без зависимости от внутреннего API конкретного сервера. |
@@ -90,7 +90,7 @@ PostgreSQL — источник долговечных состояний. Redis
 
 **4. Monorepo**
 
-Целевая структура: после 0.3 существуют документы, workspaces web/API/contracts, database module, Alembic harness без предметных revisions, DB tests, PostgreSQL dev Compose, manifests/lockfiles и scripts проверок. HTTP/web приложение, остальные сервисы и CI создаются отдельными следующими шагами. Фактическая приёмка foundation отражается в журнале 0.3.
+Целевая структура: после 0.4 существуют документы, workspaces web/API/contracts, FastAPI app factory/core/health, database module, Alembic harness без предметных revisions, API/DB tests, PostgreSQL dev Compose и manifests/lockfiles. Frontend, domain modules, остальные сервисы и CI создаются следующими шагами. Фактическая приёмка HTTP foundation отражается в журнале 0.4; API contracts/entry point описаны в [runtime](api/runtime.md).
 
 ```text
 finsight-b2b/

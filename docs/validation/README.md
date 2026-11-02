@@ -5,6 +5,7 @@
 | 0.1 | [step-0.1](step-0.1.md) | Документы, ссылки/структура, согласованность требований, численные эталоны |
 | 0.2 | [step-0.2](step-0.2.md) | Workspaces, версии, frozen/locked install, проверки tooling и отрицательные случаи |
 | 0.3 | [step-0.3](step-0.3.md) | PostgreSQL/Alembic и роли; актуальный статус обязательных DB checks в отчёте |
+| 0.4 | [step-0.4](step-0.4.md) | API/config/errors/logs, настоящий HTTP и DB outage/recovery |
 
 Для чистого checkout сначала следовать [development](../development.md), затем выполнить `pnpm check` и `git diff --check`. Отдельная проверка документов: `uv run --locked python docs/validation/check_documents.py`. Скрипт использует только стандартную библиотеку Python; он читает файлы и ничего не меняет. Это вспомогательное средство, не приложение и не бизнес-реализация.
 

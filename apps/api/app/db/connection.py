@@ -1,20 +1,24 @@
 """Role-specific PostgreSQL connections with passwords kept out of URLs in config."""
 
-import os
 from pathlib import Path
 from typing import Literal
 
 from sqlalchemy import URL, create_engine
 from sqlalchemy.engine import Engine
 
+from app.core.config import DatabaseSettings
+
 ROOT = Path(__file__).resolve().parents[4]
 DatabaseRole = Literal["runtime", "migrator"]
 
 
-def database_url(role: DatabaseRole = "runtime") -> URL:
+def database_url(
+    role: DatabaseRole = "runtime", *, settings: DatabaseSettings | None = None
+) -> URL:
     if role not in ("runtime", "migrator"):
         raise ValueError("Unsupported database role")
-    directory = Path(os.environ.get("FINSIGHT_DB_SECRET_DIR", ".local/db"))
+    settings = settings if settings is not None else DatabaseSettings()
+    directory = settings.db_secret_dir
     if not directory.is_absolute():
         directory = ROOT / directory
     path = directory / f"{role}-password"
@@ -28,9 +32,9 @@ def database_url(role: DatabaseRole = "runtime") -> URL:
         "postgresql+psycopg",
         username=f"finsight_{role}",
         password=password,
-        host=os.environ.get("FINSIGHT_DB_HOST", "127.0.0.1"),
-        port=int(os.environ.get("FINSIGHT_DB_PORT", "55432")),
-        database=os.environ.get("FINSIGHT_DB_NAME", "finsight"),
+        host=settings.db_host,
+        port=settings.db_port,
+        database=settings.db_name,
     )
 
 

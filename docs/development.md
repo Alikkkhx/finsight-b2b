@@ -1,6 +1,6 @@
 **Локальная разработка**
 
-Можно воспроизвести установку инструментов и проверки workspace. В 0.3 добавлены database tooling и зависимости; запуск PostgreSQL описан в [database](database.md), фактический статус проверки — в [step-0.3](validation/step-0.3.md). Web/API ещё не запускаются. Границы работ: [PLAN](PLAN.md); проверка исходного workspace: [step-0.2](validation/step-0.2.md).
+Можно воспроизвести установку инструментов, проверки workspace и запуск FastAPI shell. PostgreSQL описан в [database](database.md), API entry point/настройки — в [runtime](api/runtime.md), результаты — в [step-0.4](validation/step-0.4.md). Frontend и бизнес-функции ещё не реализованы. Границы работ: [PLAN](PLAN.md); проверка исходного workspace: [step-0.2](validation/step-0.2.md).
 
 | Инструмент | Версия | Фиксация |
 |---|---|---|
@@ -35,7 +35,7 @@ git diff --check
 
 **Зависимости и границы.** `pnpm-workspace.yaml` включает `apps/web` и `packages/contracts`; все JS packages private. Корневой uv workspace включает `apps/api`; root/API имеют `package=false`, пока отсутствует устанавливаемый Python-пакет. Один lockfile на экосистему хранится в корне. API и worker будут использовать общие backend-зависимости.
 
-В lockfiles находятся инструменты проверок и зависимости database foundation: SQLAlchemy 2.1.6, psycopg/binary 3.3.6, Alembic 1.20.1 и Pytest 9.2.0. PostgreSQL image закреплён отдельно в Compose. TypeScript проверяет скрипт версии Node/pnpm; Ruff — Python-код. Next.js, FastAPI, Redis/Celery, S3 SDK, UI и AI libraries добавляются вместе с соответствующей реализацией.
+В lockfiles находятся database и API зависимости: SQLAlchemy 2.1.6, psycopg/binary 3.3.6, Alembic 1.20.1, FastAPI 0.162.0, Pydantic 2.14.2, pydantic-settings 2.16.2, Uvicorn 0.54.0, Pytest 9.2.0 и HTTPX2 2.16.0. PostgreSQL image закреплён отдельно в Compose. TypeScript проверяет скрипт версии Node/pnpm; Ruff — Python-код. Next.js, Redis/Celery, S3 SDK, UI и AI libraries добавляются вместе с их реализацией.
 
 Lifecycle scripts зависимостей pnpm выключены через `ignoreScripts: true`; это не выключает явно запускаемые `pnpm run` проверки. При добавлении пакета с обязательной native build процедурой нужно отдельно проверить необходимость и доверенную процедуру установки; не включать все scripts ради устранения ошибки. Точные прямые версии и hashes транзитивных артефактов фиксируются реальными lock-командами. Lockfiles не редактируются вручную.
 
@@ -53,5 +53,8 @@ Lifecycle scripts зависимостей pnpm выключены через `i
 | `pnpm check:docs` | Структура документации, внутренние ссылки, численные эталоны |
 | `pnpm check` | Все перечисленные проверки последовательно; ошибка останавливает выполнение |
 | `pnpm check:db` | Отдельный обязательный набор 0.3 на выделенной реальной PostgreSQL; нет skip при недоступной БД |
+| `pnpm check:api` | API/config/errors/lifespan через TestClient без обязательной работающей БД |
+| `pnpm check:api-db` | API readiness на настоящей PostgreSQL и runtime role |
+| `pnpm dev:api` | Локальный Uvicorn/FastAPI server по инструкции runtime |
 
-Проверки общего tooling не требуют запущенной БД; DB integration запускается явно через check:db по инструкции database. Приложение, browser smoke и tenant/domain isolation ещё не реализованы; их приёмка остаётся следующей работой. Проверка UI и финальный Shannon scan выполняются на соответствующем этапе, когда существует web application.
+Проверки общего tooling не требуют запущенной БД; DB/API integration запускается явно по инструкциям database/runtime. Полный набор: `uv run --locked pytest -q -W error`. Browser UI и tenant/domain isolation ещё не реализованы; их приёмка остаётся следующей работой. Финальный Shannon scan относится к завершению продукта с согласованным web target; текущий HTTP shell не объявляется готовым продуктом.
