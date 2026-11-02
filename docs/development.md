@@ -1,6 +1,6 @@
-**Локальная разработка — шаг 0.2**
+**Локальная разработка**
 
-Сейчас можно воспроизвести установку инструментов и проверки workspace. Web/API ещё не запускаются. Границы следующих работ: [PLAN](PLAN.md); результат текущей проверки: [step-0.2](validation/step-0.2.md).
+Можно воспроизвести установку инструментов и проверки workspace. В 0.3 добавлены database tooling и зависимости; запуск PostgreSQL описан в [database](database.md), фактический статус проверки — в [step-0.3](validation/step-0.3.md). Web/API ещё не запускаются. Границы работ: [PLAN](PLAN.md); проверка исходного workspace: [step-0.2](validation/step-0.2.md).
 
 | Инструмент | Версия | Фиксация |
 |---|---|---|
@@ -35,7 +35,7 @@ git diff --check
 
 **Зависимости и границы.** `pnpm-workspace.yaml` включает `apps/web` и `packages/contracts`; все JS packages private. Корневой uv workspace включает `apps/api`; root/API имеют `package=false`, пока отсутствует устанавливаемый Python-пакет. Один lockfile на экосистему хранится в корне. API и worker будут использовать общие backend-зависимости.
 
-В lockfiles сейчас только инструменты проверок и их транзитивные зависимости. TypeScript проверяет настоящий скрипт версии Node/pnpm; Ruff — Python-проверки документации и workspace. Next.js, FastAPI, DB drivers, Alembic, Redis/Celery, S3 SDK, UI и AI libraries добавляются в соответствующих шагах вместе с использующим их кодом. Docker image tags/digests пока не выбираются: сервисов нет.
+В lockfiles находятся инструменты проверок и зависимости database foundation: SQLAlchemy 2.1.6, psycopg/binary 3.3.6, Alembic 1.20.1 и Pytest 9.2.0. PostgreSQL image закреплён отдельно в Compose. TypeScript проверяет скрипт версии Node/pnpm; Ruff — Python-код. Next.js, FastAPI, Redis/Celery, S3 SDK, UI и AI libraries добавляются вместе с соответствующей реализацией.
 
 Lifecycle scripts зависимостей pnpm выключены через `ignoreScripts: true`; это не выключает явно запускаемые `pnpm run` проверки. При добавлении пакета с обязательной native build процедурой нужно отдельно проверить необходимость и доверенную процедуру установки; не включать все scripts ради устранения ошибки. Точные прямые версии и hashes транзитивных артефактов фиксируются реальными lock-командами. Lockfiles не редактируются вручную.
 
@@ -52,5 +52,6 @@ Lifecycle scripts зависимостей pnpm выключены через `i
 | `pnpm check:python` | Ruff lint/format Python helpers |
 | `pnpm check:docs` | Структура документации, внутренние ссылки, численные эталоны |
 | `pnpm check` | Все перечисленные проверки последовательно; ошибка останавливает выполнение |
+| `pnpm check:db` | Отдельный обязательный набор 0.3 на выделенной реальной PostgreSQL; нет skip при недоступной БД |
 
-Приложение, БД, миграции, browser smoke и security integration пока не существуют; эти команды не подменяют их тесты. Никакого `test` script с фиктивным успехом нет.
+Проверки общего tooling не требуют запущенной БД; DB integration запускается явно через check:db по инструкции database. Приложение, browser smoke и tenant/domain isolation ещё не реализованы; их приёмка остаётся следующей работой. Проверка UI и финальный Shannon scan выполняются на соответствующем этапе, когда существует web application.

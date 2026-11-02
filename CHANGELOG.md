@@ -1,5 +1,11 @@
 **История изменений**
 
+**02.11.2026 — шаг 0.3, database foundation**
+
+- Подготовлены PostgreSQL 18.6 с image digest, private Compose и opt-in loopback override, отдельные runtime/migration roles и локальные credential files.
+- Добавлены SQLAlchemy/psycopg, пустой Alembic harness, реальный PostgreSQL test suite и [database instructions](docs/database.md).
+- Состояние обязательных проверок и ограничения: [step-0.3](docs/validation/step-0.3.md). FastAPI и следующий шаг не запускаются автоматически.
+
 **01.11.2026 — шаг 0.2, workspaces и зависимости**
 
 - Добавлены минимальные pnpm/uv workspaces, runtime pins и lockfiles; приложения и инфраструктурные сервисы остаются следующими шагами.

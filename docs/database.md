@@ -1,0 +1,64 @@
+**PostgreSQL и Alembic — шаг 0.3**
+
+Локальное окружение предназначено для разработки на синтетических данных. Рабочая схема пуста; Alembic graph пока не содержит revisions. API и tenant-owned таблицы появятся в следующих шагах. Текущий результат и ограничения: [step-0.3](validation/step-0.3.md).
+
+Версии: PostgreSQL **18.6**, официальный Debian bookworm image с закреплённым OCI index digest `sha256:5c4783a8cc3f0074912164f94dfa1be4e043438f0f707cf968d7af9a0d31a2c8`; SQLAlchemy **2.1.6**, psycopg/binary **3.3.6**, Alembic **1.20.1**, Pytest **9.2.0**. Python-зависимости находятся в manifests и корневом uv.lock. [PostgreSQL image](https://hub.docker.com/_/postgres), [Alembic tutorial](https://alembic.sqlalchemy.org/en/latest/tutorial.html).
+
+**Роли и схемы.**
+
+| Роль | Назначение | Права |
+|---|---|---|
+| finsight_bootstrap | Только инициализация официального image | Cluster superuser; не используется backend/Alembic |
+| finsight_migrator | Alembic и владелец схем app/migration | LOGIN, без SUPERUSER/BYPASSRLS/CREATEROLE/CREATEDB/REPLICATION и наследования ролей |
+| finsight_runtime | Будущие запросы API/worker | CONNECT, USAGE app; DML будущих app tables и USAGE/SELECT sequences, без владения и DDL |
+
+У PUBLIC отозваны права на database и schema public. Runtime не может создавать TEMP tables, schemas, изменять или удалять таблицы, TRUNCATE, переключаться в migrator или читать migration schema. `migration.alembic_version` отделена от будущих бизнес-таблиц. Default privileges применяются только к объектам, созданным migrator в app. EXECUTE функций не выдаётся PUBLIC автоматически. Новые domain migrations должны добавлять RLS и нужные узкие разрешения; сами по себе роли и пустая схема ещё не обеспечивают tenant isolation. [PostgreSQL default privileges](https://www.postgresql.org/docs/current/sql-alterdefaultprivileges.html).
+
+**Первый запуск из корня checkout.** Сначала подготовьте закреплённые инструменты из [development](development.md) и запустите Docker с Linux engine.
+
+```text
+uv sync --locked --all-packages
+uv run --locked python scripts/init_local_db.py
+docker compose config --quiet
+docker compose up -d --wait postgres
+```
+
+По умолчанию PostgreSQL доступен только во внутренней Docker network: ports на host не опубликованы. Для Alembic/Pytest, запускаемых с host, явно включите loopback override:
+
+```text
+docker compose -f docker-compose.yml -f infra/docker/compose.host.yaml up -d --wait postgres
+uv run --locked alembic -c apps/api/alembic.ini upgrade head
+uv run --locked alembic -c apps/api/alembic.ini current --check-heads
+uv run --locked alembic -c apps/api/alembic.ini check
+pnpm check:db
+pnpm check
+```
+
+Это публикует только `127.0.0.1:55432`; другого внешнего bind нет. Можно сразу запустить с обоими файлами, без предварительного base-only запуска. `pg_isready` — технический health signal; настоящая парольная аутентификация и полномочия проверяются подключениями тестов.
+
+В override добавлена отдельная обычная bridge network host_access: без неё Docker Engine в проверенном окружении не создавал port forwarding у сервиса только на internal network. Она создаётся только при явном подключении override; base профиль остаётся полностью внутренним. В host профиле появляется стандартная исходящая связность bridge, поэтому он предназначен только для local synthetic development. Публичный bind этим не включается.
+
+**Вариант Windows с отдельным Docker Engine в WSL.** На текущей машине рабочий Engine 29.9.2 находится в WSL-дистрибутиве `Shannon`; сам Docker Desktop не запускается из-за ошибки своего Inference manager. Использование этого Docker Engine для PostgreSQL не запускает Shannon pentest. Compose команды в этом случае выполняются через WSL, а uv/Pytest остаются на host:
+
+```powershell
+$repositoryInWsl = (wsl -d Shannon -- wslpath -a (Get-Location).Path).Trim()
+wsl -d Shannon --cd $repositoryInWsl -- docker compose -f docker-compose.yml -f infra/docker/compose.host.yaml up -d --wait postgres
+```
+
+В среде с рабочим Docker Desktop или обычным Linux Engine достаточно команд docker compose выше. При проверке 0.3 использован отдельный project name `finsight-step03` (флаг `-p finsight-step03`), чтобы не затронуть другие проекты. В дальнейших командах одного окружения нужно сохранять его project name. Ошибка Desktop не объявляется исправленной и не обходится изменением публичных сетевых настроек.
+
+Для standalone Engine в этой WSL-среде во время проверок удерживалась активная сессия WSL. Если окружение останавливает фоновые сервисы после выхода, оставьте открытый WSL terminal на время работы; не принимайте исчезнувший контейнер за успешную проверку. Все DB assertions выполняются только при реально доступном сервисе.
+
+При занятом порте задайте `FINSIGHT_DB_PORT` в окружении текущей shell: PowerShell `$env:FINSIGHT_DB_PORT = '55433'`, POSIX `export FINSIGHT_DB_PORT=55433`. Одно значение должно быть у Compose и host-side Python. Остальные опции: FINSIGHT_DB_HOST/NAME/SECRET_DIR, перечислены в .env.example. Host-side Python читает environment и password files; `.env` автоматически им не загружается. Compose читает .env по своим стандартным правилам.
+
+**Пароли и данные.** `init_local_db.py` создаёт три независимых случайных password files в `.local/db`, не выводит и не заменяет существующие. Каталог исключён из Git. Compose передаёт файлы как local secrets; значения не хранятся в YAML, URL/config, command-line arguments или .env.example. Local Compose secrets — bind mounts файлов, не управляемый encrypted secrets vault. На Windows используйте закрытый пользовательский каталог и его ACL; POSIX файлы создаются с 0600. Это synthetic dev profile; TLS/secret management банковского контура вводятся отдельно.
+
+Данные хранятся в named volume, смонтированном в `/var/lib/postgresql` согласно формату official image 18. Скрипт init запускается **только для нового PGDATA**. Изменение password files или init SQL не меняет уже созданный кластер: ротация требует согласованных ALTER ROLE и обновления соответствующих файлов. Не удаляйте volume ради обычного обновления конфигурации и не заменяйте пароли при каждом старте.
+
+Остановить окружение с сохранением данных можно через `docker compose -f docker-compose.yml -f infra/docker/compose.host.yaml down`. Удаление volume — отдельное разрушительное действие с явным подтверждением; команды reset автоматически не выполняются. Init credentials и volume должны оставаться согласованными.
+
+**Проверки.** `pnpm check:db` требует доступную настоящую PostgreSQL и не делает skip при её отсутствии. Проверяет обе роли, пустой Alembic graph, отсутствие schema drift, Decimal round-trip, разрешённые DML и запрещённые DDL/escalation/version-table access, неверный пароль и отсутствие credential file. Technical probe tables имеют случайные имена и удаляются finally; запускайте набор только на выделенной dev/test БД, не в банке/production и не параллельно с чужими миграциями. Пустая `app` в начале — обязательное условие этого конкретного набора 0.3; оно изменится вместе с предметной реализацией.
+
+Pytest driver traceback может включать пароль в локальных аргументах независимо от URL masking. В test harness credential values удаляются из failed reports, а connection preflight выдаёт безопасное сообщение. Полные необработанные driver tracebacks не следует публиковать. Если тестовый секрет уже попал в отчёт, требуется его согласованная ротация в БД и credential file, а не только правка отображения.
+
+Новая migration создаётся командой `uv run --locked alembic -c apps/api/alembic.ini revision -m "description"` и затем реализуется/проверяется. До этого шаблон поднимает ошибку вместо фиктивной успешной операции. Applied migrations не редактируются задним числом. `metadata.create_all()` не используется для запуска приложения. Offline SQL mode пока явно отклоняется: его пригодность потребует отдельной проверки, когда возникнет задача.

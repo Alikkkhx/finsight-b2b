@@ -90,7 +90,7 @@ PostgreSQL — источник долговечных состояний. Redis
 
 **4. Monorepo**
 
-Целевая структура: после 0.2 существуют документы, минимальные workspaces web/API/contracts, каталоги data/synthetic и infra/docker с описанием назначения, manifests/lockfiles и scripts проверок. Исходное приложение, миграции, Docker и CI создаются отдельными следующими шагами.
+Целевая структура: после 0.3 существуют документы, workspaces web/API/contracts, database module, Alembic harness без предметных revisions, DB tests, PostgreSQL dev Compose, manifests/lockfiles и scripts проверок. HTTP/web приложение, остальные сервисы и CI создаются отдельными следующими шагами. Фактическая приёмка foundation отражается в журнале 0.3.
 
 ```text
 finsight-b2b/

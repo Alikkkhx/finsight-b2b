@@ -1,3 +1,3 @@
 **Docker infrastructure**
 
-Каталог зарезервирован для конфигурации следующих шагов Phase 0. В 0.2 Dockerfiles/Compose и сервисы не создаются. Первый сервис PostgreSQL относится к 0.3, полный Compose — к 0.9. См. [PLAN](../../docs/PLAN.md).
+В 0.3 подготовлены PostgreSQL init SQL и loopback host override для корневого docker-compose.yml. Остальные сервисы и полный Compose относятся к следующим шагам. Команды и права: [database](../../docs/database.md); фактические проверки: [step-0.3](../../docs/validation/step-0.3.md). См. [PLAN](../../docs/PLAN.md).

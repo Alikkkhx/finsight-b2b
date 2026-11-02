@@ -13,6 +13,7 @@
     "check:types": "tsc --project tsconfig.tools.json",
     "check:python": "uv run --locked ruff check . && uv run --locked ruff format --check .",
     "check:docs": "uv run --locked python docs/validation/check_documents.py",
+    "check:db": "uv run --locked pytest apps/api/tests -q",
     "check": "pnpm run check:toolchain && pnpm run check:types && pnpm run check:python && pnpm run check:docs"
   },
   "devDependencies": {

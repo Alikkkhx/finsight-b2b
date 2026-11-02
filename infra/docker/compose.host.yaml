@@ -1,0 +1,16 @@
+# Explicit loopback access for host-side uv/Alembic/Pytest only.
+services:
+  postgres:
+    networks:
+      - database
+      - host_access
+    ports:
+      - target: 5432
+        published: "${FINSIGHT_DB_PORT:-55432}"
+        host_ip: 127.0.0.1
+        protocol: tcp
+
+networks:
+  # A non-internal bridge is needed for Docker's loopback port forwarding.
+  # It exists only when this explicit host-development override is selected.
+  host_access:

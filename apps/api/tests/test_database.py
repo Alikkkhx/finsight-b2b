@@ -1,0 +1,111 @@
+"""Privilege boundaries and an empty Alembic graph, exercised on PostgreSQL."""
+
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+from alembic import command
+from alembic.config import Config
+from app.db.connection import database_url
+from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
+
+API = Path(__file__).resolve().parents[1]
+
+
+@pytest.mark.parametrize("role", ["runtime", "migrator"])
+def test_login_roles_have_no_cluster_privileges(engines, role):
+    with engines[role].connect() as connection:
+        actual = connection.execute(
+            text("""SELECT current_user, rolsuper, rolcreatedb, rolcreaterole,
+                           rolreplication, rolbypassrls, rolinherit
+                    FROM pg_roles WHERE rolname=current_user""")
+        ).one()
+        assert actual == (f"finsight_{role}", False, False, False, False, False, False)
+        assert connection.scalar(text("SHOW timezone")) == "UTC"
+
+
+def test_empty_migration_graph_and_no_schema_drift(engines):
+    config = Config(str(API / "alembic.ini"))
+    command.upgrade(config, "head")
+    command.current(config, check_heads=True)
+    command.check(config)
+    with engines["migrator"].connect() as connection:
+        assert connection.scalar(text("SELECT count(*) FROM migration.alembic_version")) == 0
+        assert (
+            connection.execute(text("SELECT tablename FROM pg_tables WHERE schemaname='app'")).all()
+            == []
+        )
+
+
+def test_runtime_dml_and_decimal_roundtrip(engines, probe_table):
+    with engines["runtime"].begin() as connection:
+        record_id = connection.scalar(
+            text(f"INSERT INTO {probe_table} (amount) VALUES (:value) RETURNING id"),
+            {"value": Decimal("1234567890123456.78")},
+        )
+        value = connection.scalar(
+            text(f"SELECT amount FROM {probe_table} WHERE id=:id"), {"id": record_id}
+        )
+        assert value == Decimal("1234567890123456.78")
+        assert isinstance(value, Decimal)
+        connection.execute(
+            text(f"UPDATE {probe_table} SET amount=:value WHERE id=:id"),
+            {"value": Decimal("0.01"), "id": record_id},
+        )
+        assert connection.scalar(text(f"SELECT amount FROM {probe_table}")) == Decimal("0.01")
+        connection.execute(text(f"DELETE FROM {probe_table} WHERE id=:id"), {"id": record_id})
+        assert connection.scalar(text(f"SELECT count(*) FROM {probe_table}")) == 0
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "CREATE TABLE app.denied (id int)",
+        "CREATE TABLE public.denied (id int)",
+        "CREATE TEMP TABLE denied (id int)",
+        "CREATE SCHEMA denied",
+        "SET ROLE finsight_migrator",
+        "SELECT * FROM migration.alembic_version",
+    ],
+)
+def test_runtime_cannot_create_or_escalate(engines, statement):
+    with engines["runtime"].connect() as connection:
+        with pytest.raises(DBAPIError) as error:
+            connection.execute(text(statement))
+        assert error.value.orig.sqlstate == "42501"
+
+
+@pytest.mark.parametrize(
+    "statement", ["ALTER TABLE {} ADD COLUMN denied int", "DROP TABLE {}", "TRUNCATE {}"]
+)
+def test_runtime_does_not_own_tables(engines, probe_table, statement):
+    with engines["runtime"].connect() as connection:
+        with pytest.raises(DBAPIError) as error:
+            connection.execute(text(statement.format(probe_table)))
+        assert error.value.orig.sqlstate == "42501"
+
+
+def test_invalid_password_rejected(engines):
+    from sqlalchemy import create_engine
+
+    engine = create_engine(
+        database_url().set(password="invalid-test-password"), connect_args={"connect_timeout": 3}
+    )
+    try:
+        with pytest.raises(DBAPIError):
+            with engine.connect():
+                pytest.fail("Invalid password was accepted")
+    finally:
+        engine.dispose()
+
+
+def test_missing_credentials_fail_closed(monkeypatch, tmp_path):
+    monkeypatch.setenv("FINSIGHT_DB_SECRET_DIR", str(tmp_path))
+    with pytest.raises(ValueError, match="credential file"):
+        database_url()
+
+
+def test_connection_url_redacts_password():
+    url = database_url()
+    assert url.password not in str(url)

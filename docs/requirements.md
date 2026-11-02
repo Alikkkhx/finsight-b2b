@@ -4,6 +4,8 @@
 
 В 0.2 добавлена основа FS-002/FS-022 (workspaces и закреплённые инструменты) и выполнен процесс FS-029. Фактические tooling checks: [step-0.2](validation/step-0.2.md); они не закрывают будущие проверки приложения в таблице.
 
+В 0.3 проверены real PostgreSQL role boundaries и Alembic foundation (часть FS-002/FS-007), NUMERIC/Decimal round-trip (часть FS-003), выполнен процесс FS-029. Код/проверки: [database tests](../apps/api/tests/test_database.py), [step-0.3](validation/step-0.3.md). Tenant/branch RLS и остальные domain assertions таблицы всё ещё запланированы, их прохождение не заявляется.
+
 | ID | Требование / инвариант | Нормативный раздел | Решение | Будущая проверка |
 |---|---|---|---|---|
 | FS-001 | Два сценария: падение KPI и рост проблемных клиентов; synthetic-only демо | [§1](TECHNICAL_SPEC.md#section-1), [§23](TECHNICAL_SPEC.md#section-23) | [ADR-0001](decisions/0001-modular-monolith.md) | Два E2E без LLM из чистой базы |
