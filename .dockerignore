@@ -10,6 +10,9 @@
 !apps/api/tests/**
 !scripts/
 !scripts/init_local_queue.py
+!scripts/init_local_storage.py
 !infra/
 !infra/docker/
 !infra/docker/backend.Dockerfile
+**/__pycache__
+**/*.py[cod]

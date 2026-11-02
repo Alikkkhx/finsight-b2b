@@ -14,6 +14,8 @@
 
 В 0.7 проверяется транспортная часть FS-026 и общий backend runtime (FS-002): [factory](../apps/api/app/workers/application.py), [unit](../apps/api/tests/test_queue.py), [Linux live suite](../apps/api/tests/integration/redis_queue.py), [ADR-0013](decisions/0013-system-queue.md). Private credentials/logs относятся к части FS-025; процесс FS-029 отражён в [step-0.7](validation/step-0.7.md). Jobs/outbox, tenant/branch permissions и идемпотентный business effect этим не закрыты.
 
+В 0.8 реализована storage-часть FS-025 и общий backend adapter FS-002: [adapter](../apps/api/app/storage/adapter.py), [offline](../apps/api/tests/test_storage.py), [Linux S3 suite](../apps/api/tests/integration/s3_storage.py), [ADR-0014](decisions/0014-private-object-storage.md). Фактическая приёмка FS-029 — [step-0.8](validation/step-0.8.md). Tenant/branch ownership, upload parser, retention и report permissions остаются своими последующими фазами.
+
 | ID | Требование / инвариант | Нормативный раздел | Решение | Будущая проверка |
 |---|---|---|---|---|
 | FS-001 | Два сценария: падение KPI и рост проблемных клиентов; synthetic-only демо | [§1](TECHNICAL_SPEC.md#section-1), [§23](TECHNICAL_SPEC.md#section-23) | [ADR-0001](decisions/0001-modular-monolith.md) | Два E2E без LLM из чистой базы |

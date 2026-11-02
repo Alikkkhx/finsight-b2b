@@ -1,6 +1,6 @@
 **Архитектура FinSight AI**
 
-Обновлено: 02.11.2026. Статус: принятая рабочая архитектура демо; созданы workspaces, database/FastAPI/contracts/web foundation и системная очередь Redis/Celery 0.7. Бизнес-модули пока не реализованы. Фактический статус проверок: [0.7](../validation/step-0.7.md). Требования: [ТЗ v1.2](../TECHNICAL_SPEC.md). Обоснования: [ADR](../decisions/README.md).
+Обновлено: 02.11.2026. Статус: принятая рабочая архитектура демо; созданы workspaces, database/API/contracts/web/queue и private S3 foundation 0.8. Бизнес-модули пока не реализованы. Фактический статус проверок: [0.8](../validation/step-0.8.md). Требования: [ТЗ v1.2](../TECHNICAL_SPEC.md). Обоснования: [ADR](../decisions/README.md).
 
 Два пользовательских результата: расследовать невыполнение плана выдач и объяснить наблюдаемое изменение числа/доли клиентов с DPD30+. Оба должны воспроизводиться из сохранённых версий без LLM. Сотрудник видит расчёты, источники и границы выводов; система не принимает кредитные решения.
 
@@ -59,6 +59,8 @@ Run для нескольких филиалов хранит явный manifes
 Внешние файлы и текстовые labels — данные. LLM использует только явно разрешённые tools/aggregates; ошибки модели возвращают deterministic result. Data detail и pseudo-identifiers не отправляются внешнему провайдеру по умолчанию. Документ renderer получает escaped local HTML/resources и не ходит во внешнюю сеть.
 
 **Хранение и отказы.** PostgreSQL хранит версии, результаты и job/outbox state. Redis — транспорт/cache. Приватное S3 хранит оригиналы и PDF. Commit job+outbox атомарен; dispatcher/recovery и worker idempotency компенсируют разрыв между БД и брокером. Нет обещания exactly-once delivery. Cancel/complete race разрешается до финального commit.
+
+Текущий storage объём — [private S3 adapter](../storage.md) без business upload/download API. SeaweedFS mini listeners на loopback; отдельный HAProxy TCP boundary открывает только S3 для internal storage network, без host ports. SDK использует typed keys, bounded staging и checksum/conditional write. Namespace не заменяет permissions и ownership по БД, которые вводятся в предметных фазах. [ADR-0014](../decisions/0014-private-object-storage.md).
 
 Текущий реализованный объём очереди — [technical probe](../queue.md), не будущий business ledger выше. Linux worker использует общий backend image; private Redis ACL, file credential provider, JSON allowlist и bounded task/result settings. Worker health проверяет реальный round-trip, отдельный checks profile проверяет Linux integration. HTTP readiness пока PostgreSQL-only; общий набор обязательных capabilities вводится в 0.9. [ADR-0013](../decisions/0013-system-queue.md).
 

@@ -64,7 +64,7 @@ Customer Service, SLA, FX, прогнозы и интеграции с core bank
 | API contracts | Offline OpenAPI export, openapi-typescript 7.13.0, openapi-fetch 0.17.0; generator/build TS 5.9.3, root consumer TS 6.0.3. Текущие health contracts и dependency fixes: [contracts](api/contracts.md). |
 | Расчёты | PostgreSQL NUMERIC и Python Decimal; SQL-агрегации, стандартный CSV reader и openpyxl для XLSX. Polars добавляется только при подтверждённой потребности обработки, с тестом Decimal. Pandas/NumPy не являются обязательными зависимостями демо. |
 | Persistence | PostgreSQL; Redis 8.10.3 как broker, Celery 5.6.3/Kombu 5.6.2/redis-py 6.4.0 из общего backend-кода. В 0.7 реализована technical probe; business jobs/outbox — Phase 2. |
-| Объекты | S3 adapter; SeaweedFS в single-node режиме для локального демо; SDK без зависимости от внутреннего API конкретного сервера. |
+| Объекты | S3 adapter, boto3/botocore 1.43.123; SeaweedFS 4.51 single-node для локального демо. HAProxy 3.2.26-alpine пересылает только S3 TCP, остальные listeners на loopback. Контракт SDK не зависит от внутреннего API сервера; [storage](storage.md). |
 | AI | Провайдерный интерфейс, OpenAI/Anthropic adapters, structured outputs, разрешённые tools. Детерминированный режим установлен по умолчанию. |
 | PDF | Серверный HTML-шаблон и Chromium через Playwright в worker; локальные шрифты и SVG-графики, без внешних сетевых ресурсов. |
 | Tooling | pnpm workspace, uv, Ruff, ESLint, Pytest, Hypothesis для аналитических инвариантов, Playwright, GitHub Actions, Docker Compose. |
@@ -91,7 +91,7 @@ PostgreSQL — источник долговечных состояний. Redis
 
 **4. Monorepo**
 
-Целевая структура: после 0.7 существуют workspaces web/API/contracts, Next.js shell, FastAPI/core/health/exporter/workers, database/Alembic harness без предметных revisions, API/DB/queue/contract/browser tests и generated client. Compose содержит PostgreSQL/Redis/Linux worker и opt-in checks, backend image использует общий код. Domain modules, S3, общая сборка web/API и CI остаются следующими шагами. Фактическая приёмка: [журнал 0.7](validation/step-0.7.md); запуск: [queue](queue.md), [web](web.md), [API](api/runtime.md).
+Целевая структура: после 0.8 существуют workspaces web/API/contracts, web/API shell, core/db/workers/storage, Alembic harness без предметных revisions, API/DB/queue/storage/contract/browser tests и generated client. Compose содержит PostgreSQL/Redis/Linux worker/private S3 и opt-in checks; backend image использует общий код. Domain modules, общая сборка web/API и CI остаются следующими шагами. Фактическая приёмка: [журнал 0.8](validation/step-0.8.md); запуск: [storage](storage.md), [queue](queue.md), [web](web.md), [API](api/runtime.md).
 
 ```text
 finsight-b2b/

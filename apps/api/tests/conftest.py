@@ -1,5 +1,6 @@
 """Real PostgreSQL is required; unavailable dependencies must fail, not skip."""
 
+import json
 import os
 from pathlib import Path
 from uuid import uuid4
@@ -42,6 +43,20 @@ def pytest_runtest_makereport(item, call):
     directory = Path(os.environ.get("FINSIGHT_DB_SECRET_DIR", API.parents[1] / ".local/db"))
     if report.failed and report.longrepr:
         safe = str(report.longrepr)
+        storage_file = Path(
+            os.environ.get(
+                "FINSIGHT_S3_SECRET_FILE", API.parents[1] / ".local/storage/credentials.json"
+            )
+        )
+        if storage_file.is_file():
+            try:
+                values = json.loads(storage_file.read_text(encoding="utf-8"))
+                for name in ("access_key", "secret_key"):
+                    secret = values.get(name) if isinstance(values, dict) else None
+                    if isinstance(secret, str) and secret:
+                        safe = safe.replace(secret, "[REDACTED]")
+            except OSError, ValueError:
+                pass  # Invalid file is handled by configuration tests, not disclosed here.
         queue_file = Path(
             os.environ.get(
                 "FINSIGHT_QUEUE_SECRET_FILE", API.parents[1] / ".local/queue/queue-password"

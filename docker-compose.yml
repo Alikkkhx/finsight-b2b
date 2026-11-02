@@ -1,6 +1,97 @@
 name: finsight-dev
 
 services:
+  storage-core:
+    image: chrislusf/seaweedfs:4.51@sha256:f7a49e3f3972ebed5be2ed4befa4a0c68eb7bdddba6e692d42729ceb545134b8
+    user: seaweed
+    command:
+      - mini
+      - -dir=/data
+      - -ip=127.0.0.1
+      - -ip.bind=127.0.0.1
+      - -s3=true
+      - -s3.port=8334
+      - -s3.port.iceberg=0
+      - -s3.port.lance=0
+      - -s3.iam=false
+      - -s3.autoCreateBucket=false
+      - -s3.allowedOrigins=
+      - -s3.config=/run/secrets/storage_config
+      - -s3.concurrentUploadLimitMB=32
+      - -s3.concurrentFileUploadLimit=2
+      - -webdav=false
+      - -admin.ui=false
+      - -master.telemetry=false
+      - -volume.max=4
+      - -bucket=finsight-private
+    volumes: [storage_data:/data]
+    secrets: [storage_config]
+    networks:
+      storage:
+        aliases: [seaweedfs]
+    healthcheck:
+      test: [CMD-SHELL, 'wget -q -O /dev/null -T 2 http://127.0.0.1:8888/buckets/finsight-private/ && wget -S -O /dev/null -T 2 http://127.0.0.1:8334/finsight-private/ 2>&1 | grep -q "HTTP/1.1 403"']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 15s
+    read_only: true
+    tmpfs: ["/tmp:size=33554432,noexec,nosuid,nodev"]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 768m
+    cpus: 1
+    pids_limit: 128
+    init: true
+    stop_grace_period: 30s
+
+  storage-s3:
+    image: haproxy:3.2.26-alpine@sha256:5893840576071e6217cd52ebdcc14f454c6f7a631056fa6f4e0f40d3cac4215b
+    user: haproxy
+    # Only TCP 8333 crosses the loopback boundary of this single storage node.
+    network_mode: service:storage-core
+    depends_on:
+      storage-core:
+        condition: service_healthy
+    volumes:
+      - ./infra/docker/storage/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    healthcheck:
+      # Listener + fail-closed anonymous response; authenticated readiness is checked by adapter.
+      test: [CMD-SHELL, 'wget -S -O /dev/null -T 2 http://127.0.0.1:8333/finsight-private/ 2>&1 | grep -q "HTTP/1.1 403"']
+      interval: 5s
+      timeout: 3s
+      retries: 15
+      start_period: 5s
+    read_only: true
+    tmpfs: ["/tmp:size=1048576,noexec,nosuid,nodev"]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 64m
+    cpus: 1
+    pids_limit: 64
+    init: true
+    stop_grace_period: 20s
+
+  storage-check:
+    profiles: [checks]
+    build:
+      context: .
+      dockerfile: infra/docker/backend.Dockerfile
+      target: checks
+    image: finsight-backend-checks:dev
+    environment:
+      FINSIGHT_ENVIRONMENT: test
+      FINSIGHT_S3_SECRET_FILE: /run/secrets/storage_credentials
+    secrets: [storage_credentials]
+    networks: [storage]
+    command: [python, -m, pytest, apps/api/tests/integration/s3_storage.py, -q, -W, error, -p, no:cacheprovider]
+    read_only: true
+    tmpfs: ["/tmp:size=67108864,noexec,nosuid,nodev"]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 512m
+    pids_limit: 64
+
   redis:
     image: redis:8.10.3@sha256:de1068af6f552240dfab67bcc9bfef99bfc60f776bb4580ef077ea4c8c97e848
     command: [redis-server, /usr/local/etc/redis/redis.conf]
@@ -104,16 +195,23 @@ services:
       - no-new-privileges:true
 
 networks:
+  storage:
+    internal: true
   queue:
     internal: true
   database:
     internal: true
 
 volumes:
+  storage_data:
   redis_data:
   postgres_data:
 
 secrets:
+  storage_config:
+    file: ./.local/storage/s3.json
+  storage_credentials:
+    file: ./.local/storage/credentials.json
   queue_password:
     file: ./.local/queue/queue-password
   redis_acl:

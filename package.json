@@ -17,6 +17,8 @@
     "check:api-db": "uv run --locked pytest apps/api/tests/test_api_database.py -q",
     "check:queue": "uv run --locked pytest apps/api/tests/test_queue.py -q -W error",
     "check:queue-live": "docker compose --profile checks run --rm --no-deps queue-check",
+    "check:storage": "uv run --locked pytest apps/api/tests/test_storage.py -q -W error",
+    "check:storage-live": "docker compose --profile checks run --rm --no-deps storage-check",
     "check:api": "uv run --locked pytest apps/api/tests/test_api.py -q",
     "dev:api": "uv run --locked --directory apps/api python -m app",
     "dev:web": "pnpm contracts:build && pnpm --filter @finsight/web dev",
@@ -29,7 +31,7 @@
     "contracts:build": "pnpm --filter @finsight/contracts build",
     "contracts:smoke": "pnpm --filter @finsight/contracts test:live",
     "check:contracts": "pnpm contracts:check && pnpm contracts:build && pnpm --filter @finsight/contracts check:types && tsc -p packages/contracts/tests/tsconfig.json && pnpm --filter @finsight/contracts test",
-    "check": "pnpm run check:toolchain && pnpm run check:types && pnpm run check:python && pnpm run check:docs && pnpm run check:contracts && pnpm run check:web && pnpm run check:queue"
+    "check": "pnpm run check:toolchain && pnpm run check:types && pnpm run check:python && pnpm run check:docs && pnpm run check:contracts && pnpm run check:web && pnpm run check:queue && pnpm run check:storage"
   },
   "devDependencies": {
     "@types/node": "24.19.2",

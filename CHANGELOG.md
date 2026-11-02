@@ -1,5 +1,11 @@
 **История изменений**
 
+**02.11.2026 — шаг 0.8, private S3 foundation**
+
+- Добавлены private SeaweedFS/HAProxy storage node и file credentials, S3 adapter с typed keys, bounded staging, SHA-256 и conditional Put; служебные ports остаются на loopback.
+- Добавлены offline/live проверки операций, anonymous/admin/foreign-bucket denial, integrity/limits, persistence/outage; обновлены общий backend lockfile и документация.
+- Инструкции: [storage](docs/storage.md), решение: [ADR-0014](docs/decisions/0014-private-object-storage.md), фактический статус: [step-0.8](docs/validation/step-0.8.md). Следующий 0.9 не начат.
+
 **02.11.2026 — шаг 0.7, Redis/Celery foundation**
 
 - Добавлены private Redis ACL/AOF и shared Linux backend worker, JSON-only single probe, bounded execution/result lifecycle, nonroot runtime и file CredentialProvider без паролей в URL.
