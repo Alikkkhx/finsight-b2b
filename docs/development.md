@@ -1,6 +1,6 @@
 **Локальная разработка**
 
-Можно воспроизвести установку инструментов, проверки workspace, FastAPI shell и OpenAPI/TypeScript contracts pipeline. PostgreSQL описан в [database](database.md), API entry point/настройки — в [runtime](api/runtime.md), клиент — в [contracts](api/contracts.md), результаты — в [step-0.5](validation/step-0.5.md). Frontend и бизнес-функции ещё не реализованы. Границы работ: [PLAN](PLAN.md); проверка исходного workspace: [step-0.2](validation/step-0.2.md).
+Можно воспроизвести установку инструментов, FastAPI/Next.js shell и OpenAPI/TypeScript contracts pipeline. PostgreSQL описан в [database](database.md), API entry point — в [runtime](api/runtime.md), клиент — в [contracts](api/contracts.md), браузерный shell — в [web](web.md), результаты — в [step-0.6](validation/step-0.6.md). Бизнес-функции ещё не реализованы. Границы работ: [PLAN](PLAN.md); проверка исходного workspace: [step-0.2](validation/step-0.2.md).
 
 | Инструмент | Версия | Фиксация |
 |---|---|---|
@@ -64,7 +64,14 @@ Lifecycle scripts зависимостей pnpm выключены через `i
 | `pnpm check:api` | API/config/errors/lifespan через TestClient без обязательной работающей БД |
 | `pnpm check:api-db` | API readiness на настоящей PostgreSQL и runtime role |
 | `pnpm dev:api` | Локальный Uvicorn/FastAPI server по инструкции runtime |
+| `pnpm dev:web` | Next.js development server на loopback; сначала собирает contracts |
+| `pnpm check:web` | Contracts build, ESLint, Next typegen/strict TS и runtime/config Node tests |
+| `pnpm build:web` | Production build с contracts; backend и credentials не нужны |
+| `pnpm start:web` | Запуск production-compiled local web shell |
+| `pnpm check:web-e2e` | Playwright/axe на настоящих local API/DB; target/state по web instructions |
 
-Проверки общего tooling не требуют запущенной БД; DB/API integration запускается явно по инструкциям database/runtime. Полный набор: `uv run --locked pytest -q -W error`. Browser UI и tenant/domain isolation ещё не реализованы; их приёмка остаётся следующей работой. Финальный Shannon scan относится к завершению продукта с согласованным web target; текущий HTTP shell не объявляется готовым продуктом.
+Проверки общего tooling и web build не требуют запущенной БД; DB/API/browser integration запускается явно по инструкциям database/runtime/web. Полный backend набор: `uv run --locked pytest -q -W error`. Реализован только status UI, tenant/domain isolation и остальные экраны остаются будущей работой. Финальный Shannon scan относится к завершению продукта с согласованным web target; текущий shell не объявляется готовым банковским продуктом.
+
+Web versions 0.6: Next 16.4.3, React/DOM 19.3.1, @types/react/DOM 19.3.0, Tailwind/postcss adapter 4.3.3, Lucide 1.66.0, IBM Plex Sans Variable 5.3.0, server-only 0.0.1, ESLint 10.14.0, @eslint/js 10.0.1, @next/eslint-plugin-next 16.4.3, typescript-eslint 8.72.1, react-hooks plugin 7.1.1, globals 16.4.0, Playwright 1.64.1, axe 4.14.0; TS 6.0.3. Прямые версии закреплены в manifests/lockfile, package metadata и совместимость проверены. API/DB/OpenAPI зависимости этого шага не менялись. Lifecycle scripts по-прежнему выключены; необходимые SWC/oxide platform binaries приходят как optional packages, браузер ставится явной командой или выбирается из установленных по web instructions.
 
 Перед использованием contracts в другом workspace выполнить contracts:build. После изменения API регенерировать файлы, проверить diff и добавить тесты поведения API; один generated snapshot их не заменяет. Отдельный offline набор экспорта: `uv run --locked pytest apps/api/tests/test_openapi_export.py -q -W error`.

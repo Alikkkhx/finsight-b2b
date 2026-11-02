@@ -1,3 +1,5 @@
 **Web workspace**
 
-Зарегистрирован в pnpm workspace. Next.js shell, страницы и зависимости интерфейса добавляются в шаге 0.6 по [плану](../../docs/PLAN.md). Команд dev/build и работающего приложения пока нет. Финансовые данные будут приходить из настоящего API.
+Next.js App Router shell с серверной проверкой настоящего FastAPI live/ready. Браузер работает с одним origin; server-only FINSIGHT_API_URL задаёт loopback backend. Через built @finsight/contracts проверяются actual responses; timeout/ошибки не превращаются в успешный статус. Финансовые разделы ещё не реализованы.
+
+Из корня: pnpm dev:web, pnpm check:web, pnpm build:web, pnpm start:web. Contracts собирается перед dev/build/check. Next typegen создаёт игнорируемые next-env.d.ts и .next/types для clean typecheck. Шрифты и стили локальны. Инструкции/versions/smoke: [web](../../docs/web.md), архитектура: [ADR-0012](../../docs/decisions/0012-web-shell.md), фактические результаты: [step-0.6](../../docs/validation/step-0.6.md). Следующий шаг требует нового указания владельца.

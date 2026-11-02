@@ -10,6 +10,8 @@
 
 В 0.5 добавлен generated OpenAPI/TypeScript pipeline (часть FS-022): [export tests](../apps/api/tests/test_openapi_export.py), [consumer type cases](../packages/contracts/tests/consumer.types.ts), [real HTTP smoke](../packages/contracts/tests/live-client.ts), read-only drift checks и [ADR-0011](decisions/0011-generated-api-contracts.md). Результаты и FS-029 своего шага: [step-0.5](validation/step-0.5.md). Business version/idempotency/decimal DTO и auth остаются будущими частями FS-022.
 
+В 0.6 web adapter сохраняет одного владельца backend logic (часть FS-002), использует generated client и guards реального health (часть FS-022), добавляет loading/error/refresh/keyboard/responsive UI (начальная часть FS-023). Код/проверки: [reader](../apps/web/features/system-status/read-health.ts), [unit](../apps/web/tests/health.test.ts), [browser](../apps/web/tests/e2e/system.spec.ts), [ADR-0012](decisions/0012-web-shell.md), фактическая приёмка и FS-029: [step-0.6](validation/step-0.6.md). Business UX/permissions этим не закрыты.
+
 | ID | Требование / инвариант | Нормативный раздел | Решение | Будущая проверка |
 |---|---|---|---|---|
 | FS-001 | Два сценария: падение KPI и рост проблемных клиентов; synthetic-only демо | [§1](TECHNICAL_SPEC.md#section-1), [§23](TECHNICAL_SPEC.md#section-23) | [ADR-0001](decisions/0001-modular-monolith.md) | Два E2E без LLM из чистой базы |

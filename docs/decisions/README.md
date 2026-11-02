@@ -1,6 +1,6 @@
 **Архитектурные решения**
 
-ADR-0001…0007 приняты в шаге 0.1 как рабочая база синтетического демо; ADR-0008 добавлен в 0.2 для workspace, ADR-0009 — в 0.3 для PostgreSQL/Alembic, ADR-0010 — в 0.4 для HTTP runtime, ADR-0011 — в 0.5 для generated contracts. Они фиксируют решения и ограничения; фактическая реализация и проверки отражаются отдельно в журнале шагов. Готовность к банковскому пилоту этим реестром не подтверждается. Изменение решения оформляется новым ADR со ссылкой на заменяемый и обновлением ТЗ/контрактов.
+ADR-0001…0007 приняты в шаге 0.1 как рабочая база синтетического демо; ADR-0008 добавлен в 0.2 для workspace, ADR-0009 — в 0.3 для PostgreSQL/Alembic, ADR-0010 — в 0.4 для HTTP runtime, ADR-0011 — в 0.5 для generated contracts, ADR-0012 — в 0.6 для web shell. Они фиксируют решения и ограничения; фактическая реализация и проверки отражаются отдельно в журнале шагов. Готовность к банковскому пилоту этим реестром не подтверждается. Изменение решения оформляется новым ADR со ссылкой на заменяемый и обновлением ТЗ/контрактов.
 
 | ADR | Решение |
 |---|---|
@@ -15,5 +15,6 @@ ADR-0001…0007 приняты в шаге 0.1 как рабочая база с
 | [0009](0009-postgresql-migrations.md) | PostgreSQL, отдельные роли, приватная сеть и Alembic harness |
 | [0010](0010-api-runtime.md) | FastAPI lifespan, configuration, health и safe HTTP/logging contracts |
 | [0011](0011-generated-api-contracts.md) | Offline OpenAPI export, generated TypeScript client и drift check |
+| [0012](0012-web-shell.md) | Next.js Server Components, local health integration и UI состояния |
 
 Нормативные детали: [ТЗ](../TECHNICAL_SPEC.md). Применимость решений и проверки: [requirements](../requirements.md). Шаги реализации: [PLAN](../PLAN.md).

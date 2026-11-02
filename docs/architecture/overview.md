@@ -1,6 +1,6 @@
 **Архитектура FinSight AI**
 
-Обновлено: 02.11.2026. Статус: принятая рабочая архитектура демо; созданы workspaces, database/FastAPI foundation и generated contracts pipeline 0.5. Frontend и бизнес-модули пока не реализованы. Фактические проверки: [0.5](../validation/step-0.5.md). Требования: [ТЗ v1.2](../TECHNICAL_SPEC.md). Обоснования: [ADR](../decisions/README.md).
+Обновлено: 02.11.2026. Статус: принятая рабочая архитектура демо; созданы workspaces, database/FastAPI foundation, generated contracts и Next.js shell 0.6. Бизнес-модули пока не реализованы. Фактический статус проверок: [0.6](../validation/step-0.6.md). Требования: [ТЗ v1.2](../TECHNICAL_SPEC.md). Обоснования: [ADR](../decisions/README.md).
 
 Два пользовательских результата: расследовать невыполнение плана выдач и объяснить наблюдаемое изменение числа/доли клиентов с DPD30+. Оба должны воспроизводиться из сохранённых версий без LLM. Сотрудник видит расчёты, источники и границы выводов; система не принимает кредитные решения.
 
@@ -47,6 +47,8 @@ flowchart TD
 Один backend codebase и один набор доменных сервисов. HTTP и worker являются адаптерами вызова этих сервисов. `analytics/` содержит чистые общие примитивы; каждый KPI имеет одного владельца. Вызовы между модулями — через services/DTO, без обхода прав чужим repository. Web использует OpenAPI-generated client, а финансовая истина остаётся на backend.
 
 Текущий [contracts pipeline](../api/contracts.md): FastAPI factory → canonical OpenAPI → generated TypeScript → openapi-fetch client. Экспорт не запускает lifespan и не требует БД/секретов; read-only check сравнивает checked-in JSON/типы с backend. Клиент собирается отдельным workspace, проверяется на реальном health API, не содержит дублированных DTO и не реализует будущую авторизацию.
+
+Текущий [web shell](../web.md) выполняет health requests в Server Components через этот клиент. Браузер обращается только к Next.js origin; server-only origin backend валидируется и не раскрывается. No-store/timeout/redirect policy и runtime guards не позволяют показать неподтверждённую готовность. Web не получает DB credentials и не становится вторым владельцем business logic. [ADR-0012](../decisions/0012-web-shell.md).
 
 **Путь одного результата.** Приватный файл → dataset version/mapping → quality report → staging → validated release → атомарная публикация → frozen run manifest/target/definition → calculation → evidence/finding → report. Новые источники создают новую версию. Удаление по retention учитывает ссылки и восстановление; старый run не использует автоматически новую методику.
 

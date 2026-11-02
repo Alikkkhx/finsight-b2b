@@ -1,5 +1,11 @@
 **История изменений**
 
+**02.11.2026 — шаг 0.6, Next.js shell**
+
+- Создан web shell с App Router, server-side health requests через generated contracts, ручным refresh и безопасными состояниями загрузки/ошибок.
+- Добавлены loopback/server-only configuration, no-store/timeout/redirect policy, runtime guards, локальные кириллические шрифты, Tailwind/CSS tokens и доступные controls.
+- Настроены strict types/lint/unit/build и Playwright/axe browser checks; точные версии и lockfile, [web instructions](docs/web.md), [ADR-0012](docs/decisions/0012-web-shell.md) и [журнал 0.6](docs/validation/step-0.6.md). Шаг 0.7 не начат.
+
 **02.11.2026 — шаг 0.5, OpenAPI → TypeScript**
 
 - Добавлены canonical offline OpenAPI exporter, generated schema/types и typed fetch client существующих health endpoints; уточнена schema metadata обязательных полей и headers.

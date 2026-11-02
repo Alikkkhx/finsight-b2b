@@ -2,7 +2,7 @@
 
 Рабочая база: [ТЗ v1.2](TECHNICAL_SPEC.md), [AGENTS](../AGENTS.md), [ADR](decisions/README.md). Ни одна строка плана не является самостоятельным разрешением к реализации. Для каждого шага нужны цель, критерии готовности, фактические проверки, исправления, отдельный commit и отчёт; затем остановка до подтверждения владельца.
 
-**Текущая граница.** Документы/workspaces/PostgreSQL/FastAPI 0.1–0.4 сохранены. В 0.5 добавлены offline OpenAPI export, generated TypeScript contracts/client и read-only drift check; результаты: [step-0.5](validation/step-0.5.md). Frontend, business endpoints и CI ещё не реализованы. Шаг 0.6 не начат и требует отдельного указания владельца.
+**Текущая граница.** Документы/workspaces/PostgreSQL/FastAPI/contracts 0.1–0.5 сохранены. В 0.6 добавлен Next.js shell с настоящим health API, refresh и состояниями отказа; фактический статус проверок: [step-0.6](validation/step-0.6.md). Business endpoints и CI ещё не реализованы. Шаг 0.7 не начат и требует отдельного указания владельца.
 
 | Шаг | Ограниченный результат | Приёмка своего объёма | Зависимость |
 |---|---|---|---|

@@ -10,6 +10,8 @@
 node_modules/
 .venv/
 .next/
+*.tsbuildinfo
+next-env.d.ts
 dist/
 build/
 out/

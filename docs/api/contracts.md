@@ -19,7 +19,7 @@ contracts:generate обновляет два проверяемых файла: 
 
 contracts:check заново экспортирует backend и генерирует оба результата в памяти. Любой drift, включая пропавший файл, даёт ненулевой exit code; команда не исправляет и не создаёт outputs. check:contracts дополнительно собирает ESM/declarations, проверяет strict types tooling/consumer и запускает транспортные и dependency regression tests. Он входит в pnpm check. Требуются установленные Python/JS зависимости, но не API server, Docker, БД или runtime credentials.
 
-contracts:build пишет JS/declarations в игнорируемый dist; это обязательный шаг перед импортом пакета по публичному workspace имени. Generated JSON/TS входят в Git, dist и node_modules — нет. При добавлении web в 0.6 его build должен учитывать эту зависимость; в 0.5 frontend не создаётся.
+contracts:build пишет JS/declarations в игнорируемый dist; это обязательный шаг перед импортом пакета по публичному workspace имени. Generated JSON/TS входят в Git, dist и node_modules — нет. Добавленные в 0.6 dev:web/build:web/check:web сначала собирают contracts; [web](../web.md) использует его на сервере без ручной копии DTO.
 
 **Обновление контракта.** Менять FastAPI models/response metadata вместе с фактической реализацией → pnpm contracts:generate → просмотреть diff обоих generated files → проверки API и pnpm check:contracts → commit кода и контракта вместе. Generated files не редактируются вручную, DTO не дублируются в web. Не запускать генерацию, чтобы молча принять неизвестный drift.
 

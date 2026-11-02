@@ -22,4 +22,4 @@ try {
 
 baseUrl — origin без /api/v1. Оба health пути находятся вне префикса. Типы paths, operations, components, ApiError, FinSightClient экспортируются из workspace; неизвестные пути/методы отклоняются TypeScript. Клиент не проверяет JSON на runtime, не хранит credentials и не маскирует сетевую ошибку успешным ответом. Финансовые DTO добавляются только с работающими endpoints.
 
-Воспроизводимость, версии, dev dependency fixes, обновление контракта и smoke настоящего API: [contracts](../../docs/api/contracts.md). Результаты: [step-0.5](../../docs/validation/step-0.5.md). Следующий 0.6 требует отдельного указания владельца.
+Воспроизводимость, версии, dev dependency fixes, обновление контракта и smoke настоящего API: [contracts](../../docs/api/contracts.md). Pipeline проверен в [step-0.5](../../docs/validation/step-0.5.md); server-side web consumer добавлен в [step-0.6](../../docs/validation/step-0.6.md). Следующие шаги требуют отдельного указания владельца.
