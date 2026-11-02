@@ -8,6 +8,8 @@
 
 В 0.4 проверены HTTP/config/error/OpenAPI foundation (часть FS-022), отсутствие private inputs в штатных JSON logs и отказ/восстановление readiness; выполнен FS-029 для своего шага. Код/проверки: [API tests](../apps/api/tests/test_api.py), [real DB/API test](../apps/api/tests/test_api_database.py), [step-0.4](validation/step-0.4.md). Auth/RLS, financial metrics, UI, provider tools и полный MVP ещё не реализованы.
 
+В 0.5 добавлен generated OpenAPI/TypeScript pipeline (часть FS-022): [export tests](../apps/api/tests/test_openapi_export.py), [consumer type cases](../packages/contracts/tests/consumer.types.ts), [real HTTP smoke](../packages/contracts/tests/live-client.ts), read-only drift checks и [ADR-0011](decisions/0011-generated-api-contracts.md). Результаты и FS-029 своего шага: [step-0.5](validation/step-0.5.md). Business version/idempotency/decimal DTO и auth остаются будущими частями FS-022.
+
 | ID | Требование / инвариант | Нормативный раздел | Решение | Будущая проверка |
 |---|---|---|---|---|
 | FS-001 | Два сценария: падение KPI и рост проблемных клиентов; synthetic-only демо | [§1](TECHNICAL_SPEC.md#section-1), [§23](TECHNICAL_SPEC.md#section-23) | [ADR-0001](decisions/0001-modular-monolith.md) | Два E2E без LLM из чистой базы |

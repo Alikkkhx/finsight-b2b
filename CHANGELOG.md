@@ -1,5 +1,11 @@
 **История изменений**
 
+**02.11.2026 — шаг 0.5, OpenAPI → TypeScript**
+
+- Добавлены canonical offline OpenAPI exporter, generated schema/types и typed fetch client существующих health endpoints; уточнена schema metadata обязательных полей и headers.
+- Настроены read-only drift check, strict build/consumer tests, real API smoke и точные generator/runtime зависимости с version-scoped security/packaging fixes.
+- Инструкции: [contracts](docs/api/contracts.md), решение: [ADR-0011](docs/decisions/0011-generated-api-contracts.md), проверки: [step-0.5](docs/validation/step-0.5.md). Next.js shell 0.6 не начат.
+
 **02.11.2026 — шаг 0.4, FastAPI foundation**
 
 - Реализованы factory/lifespan, typed settings, live/ready с runtime PostgreSQL query, safe errors и JSON logs с server request_id.

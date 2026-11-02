@@ -1,3 +1,5 @@
 **API workspace**
 
 Участник корневого uv workspace с общими `uv.lock` и `.venv`. В 0.4 реализован FastAPI factory/lifespan с live/ready, проверяемой конфигурацией и безопасными ошибками/logs. Запуск из корня: `pnpm dev:api`; HTTP contracts и проверки: [runtime](../../docs/api/runtime.md), [step-0.4](../../docs/validation/step-0.4.md). Подключение PostgreSQL/Alembic: [database](../../docs/database.md). Исходники импортируются из apps/api; package=false сохранён до упаковки устанавливаемого приложения. Worker позднее использует этот же backend-код. Следующий шаг определяется [PLAN](../../docs/PLAN.md) и разрешением владельца.
+
+В 0.5 добавлен offline exporter: `uv run --locked --directory apps/api python -m app.export_openapi`. Он не запускает lifespan и не читает runtime credentials; `pnpm contracts:generate` использует его для JSON/TypeScript, `pnpm contracts:check` проверяет drift без записи. Инструкции: [contracts](../../docs/api/contracts.md), результаты: [step-0.5](../../docs/validation/step-0.5.md).

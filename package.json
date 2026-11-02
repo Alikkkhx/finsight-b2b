@@ -17,7 +17,12 @@
     "check:api-db": "uv run --locked pytest apps/api/tests/test_api_database.py -q",
     "check:api": "uv run --locked pytest apps/api/tests/test_api.py -q",
     "dev:api": "uv run --locked --directory apps/api python -m app",
-    "check": "pnpm run check:toolchain && pnpm run check:types && pnpm run check:python && pnpm run check:docs"
+    "contracts:generate": "pnpm --filter @finsight/contracts generate",
+    "contracts:check": "pnpm --filter @finsight/contracts check:generated",
+    "contracts:build": "pnpm --filter @finsight/contracts build",
+    "contracts:smoke": "pnpm --filter @finsight/contracts test:live",
+    "check:contracts": "pnpm contracts:check && pnpm contracts:build && pnpm --filter @finsight/contracts check:types && tsc -p packages/contracts/tests/tsconfig.json && pnpm --filter @finsight/contracts test",
+    "check": "pnpm run check:toolchain && pnpm run check:types && pnpm run check:python && pnpm run check:docs && pnpm run check:contracts"
   },
   "devDependencies": {
     "@types/node": "24.19.2",

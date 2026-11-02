@@ -1,6 +1,6 @@
 **Локальная разработка**
 
-Можно воспроизвести установку инструментов, проверки workspace и запуск FastAPI shell. PostgreSQL описан в [database](database.md), API entry point/настройки — в [runtime](api/runtime.md), результаты — в [step-0.4](validation/step-0.4.md). Frontend и бизнес-функции ещё не реализованы. Границы работ: [PLAN](PLAN.md); проверка исходного workspace: [step-0.2](validation/step-0.2.md).
+Можно воспроизвести установку инструментов, проверки workspace, FastAPI shell и OpenAPI/TypeScript contracts pipeline. PostgreSQL описан в [database](database.md), API entry point/настройки — в [runtime](api/runtime.md), клиент — в [contracts](api/contracts.md), результаты — в [step-0.5](validation/step-0.5.md). Frontend и бизнес-функции ещё не реализованы. Границы работ: [PLAN](PLAN.md); проверка исходного workspace: [step-0.2](validation/step-0.2.md).
 
 | Инструмент | Версия | Фиксация |
 |---|---|---|
@@ -9,6 +9,7 @@
 | CPython | 3.14.10 | `.python-version`, workspace требует minor 3.14 |
 | uv | 0.13.6 | `tool.uv.required-version` в корневом pyproject |
 | TypeScript | 6.0.3 | Точная devDependency и pnpm-lock.yaml |
+| TypeScript contracts tooling | 5.9.3 | Workspace-local peer-compatible generator/build; root consumer проверяется 6.0.3 |
 | @types/node | 24.19.2 | Точная devDependency и pnpm-lock.yaml |
 | Ruff | 0.17.3 | Точная dev group и uv.lock |
 
@@ -39,6 +40,8 @@ git diff --check
 
 Lifecycle scripts зависимостей pnpm выключены через `ignoreScripts: true`; это не выключает явно запускаемые `pnpm run` проверки. При добавлении пакета с обязательной native build процедурой нужно отдельно проверить необходимость и доверенную процедуру установки; не включать все scripts ради устранения ошибки. Точные прямые версии и hashes транзитивных артефактов фиксируются реальными lock-командами. Lockfiles не редактируются вручную.
 
+В 0.5 добавлены openapi-typescript 7.13.0, openapi-fetch 0.17.0 и Redocly 1.34.22. Peer TypeScript генератора удовлетворён локальным 5.9.3 без изменения root 6.0.3. Узкие Redocly packageExtensions и patch/override minimatch 11.0.1 фиксируются в pnpm-workspace.yaml, patches и lockfile; причины и regression test описаны в [contracts](api/contracts.md). Не удалять их ради уменьшения diff или отключать declaration checking.
+
 `pnpm install --frozen-lockfile` отклоняет рассогласование manifest/lock. `uv sync --locked` также проверяет актуальность manifest; один `uv sync --frozen` такой проверки не делает. Если нужен именно frozen sync, сначала выполняется `uv lock --check`, затем `uv sync --frozen --all-packages`. См. [uv locking](https://docs.astral.sh/uv/concepts/projects/sync/).
 
 Обновление версии — отдельное осознанное изменение pins/manifests и lockfiles с проверками. После изменения Python minor синхронизируются root/API `requires-python` и Ruff target; после изменения Node — `.node-version`, engines и соответствующие typings. `latest`, диапазоны прямых JS-зависимостей и незаметное обновление lock при обычной проверке не используются.
@@ -51,6 +54,11 @@ Lifecycle scripts зависимостей pnpm выключены через `i
 | `pnpm check:types` | Strict TypeScript для tooling script, без фиктивного web build |
 | `pnpm check:python` | Ruff lint/format Python helpers |
 | `pnpm check:docs` | Структура документации, внутренние ссылки, численные эталоны |
+| `pnpm contracts:generate` | Обновляет canonical OpenAPI и generated TypeScript; не требует server/БД/credentials |
+| `pnpm contracts:check` | Read-only сравнение JSON/типов с backend; drift или пропавший output дают ошибку |
+| `pnpm contracts:build` | ESM JS/declarations для публичного workspace import; dist игнорируется Git |
+| `pnpm check:contracts` | Drift check, build, strict tooling/consumer types (TS 5.9/6.0), Node transport/dependency tests |
+| `pnpm contracts:smoke` | Built client против настоящего local API: live/ready и served schema; env по contracts |
 | `pnpm check` | Все перечисленные проверки последовательно; ошибка останавливает выполнение |
 | `pnpm check:db` | Отдельный обязательный набор 0.3 на выделенной реальной PostgreSQL; нет skip при недоступной БД |
 | `pnpm check:api` | API/config/errors/lifespan через TestClient без обязательной работающей БД |
@@ -58,3 +66,5 @@ Lifecycle scripts зависимостей pnpm выключены через `i
 | `pnpm dev:api` | Локальный Uvicorn/FastAPI server по инструкции runtime |
 
 Проверки общего tooling не требуют запущенной БД; DB/API integration запускается явно по инструкциям database/runtime. Полный набор: `uv run --locked pytest -q -W error`. Browser UI и tenant/domain isolation ещё не реализованы; их приёмка остаётся следующей работой. Финальный Shannon scan относится к завершению продукта с согласованным web target; текущий HTTP shell не объявляется готовым продуктом.
+
+Перед использованием contracts в другом workspace выполнить contracts:build. После изменения API регенерировать файлы, проверить diff и добавить тесты поведения API; один generated snapshot их не заменяет. Отдельный offline набор экспорта: `uv run --locked pytest apps/api/tests/test_openapi_export.py -q -W error`.

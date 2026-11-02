@@ -8,3 +8,18 @@ strictPeerDependencies: true
 # No dependency lifecycle scripts are needed by the current tooling.
 # Review native build requirements when adding a real application dependency.
 ignoreScripts: true
+
+# Security update requires the named-function import recorded in patches/.
+overrides:
+  '@redocly/openapi-core@1.34.22>minimatch': 11.0.1
+
+# Upstream's published declarations reference these dev-only packages.
+# Keep strict declaration checking; scope the packaging fix to the locked version.
+packageExtensions:
+  '@redocly/openapi-core@1.34.22':
+    dependencies:
+      '@types/js-yaml': 4.0.9
+      json-schema-to-ts: 3.1.1
+
+patchedDependencies:
+  '@redocly/openapi-core@1.34.22': patches/@redocly__openapi-core@1.34.22.patch

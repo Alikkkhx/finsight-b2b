@@ -39,7 +39,7 @@ Import app.main не читает password files и не открывает БД
 | Неизвестный путь / неподдерживаемый метод | 404 NOT_FOUND / 405 METHOD_NOT_ALLOWED |
 | Request validation / неожиданная ошибка | 422 VALIDATION_ERROR / 500 INTERNAL_ERROR |
 
-Health endpoints находятся вне /api/v1 согласно ТЗ. /docs и /redoc отключены; UI не добавлен. OpenAPI JSON присущ текущему FastAPI shell; генератор TypeScript-клиента относится только к будущему 0.5 и сейчас не создан.
+Health endpoints находятся вне /api/v1 согласно ТЗ. /docs и /redoc отключены; UI не добавлен. В шаге 0.5 создан [OpenAPI → TypeScript pipeline](contracts.md) для этих endpoints: offline export, generated types/client, drift check и live smoke. Response metadata уточняет обязательные serialized fields и headers; HTTP поведение этого документа сохранено.
 
 Каждый app HTTP response имеет X-Request-ID (новый server-generated UUID, входное значение не доверяется) и Cache-Control: no-store. Ошибка имеет поля `code`, `message`, `request_id`, `details`; request_id совпадает с header, details — список безопасных кодов-строк. Сообщения фиксированы; данные из exception.detail, validation input/body и произвольные exception headers не возвращаются. В 405 сохраняется протокольный Allow. Детальные domain validation contracts будут добавляться вместе с реальными inputs соответствующих модулей.
 

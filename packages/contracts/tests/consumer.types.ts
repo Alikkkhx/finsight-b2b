@@ -1,0 +1,39 @@
+import { createFinSightClient } from "@finsight/contracts";
+import type { ApiError, components } from "@finsight/contracts";
+
+async function checkConsumer() {
+  const client = createFinSightClient("http://127.0.0.1:8000");
+  const live = await client.GET("/health/live");
+  if (live.data) {
+    const status: "alive" = live.data.status;
+    void status;
+    // @ts-expect-error A successful liveness response has no error message.
+    live.data.message;
+  }
+  const ready = await client.GET("/health/ready");
+  if (ready.data) {
+    const state: "up" = ready.data.checks.postgresql;
+    void state;
+  }
+  if (ready.error) {
+    const error: ApiError = ready.error;
+    const requestId: string = error.request_id;
+    const details: string[] = error.details;
+    void [requestId, details];
+    // @ts-expect-error Errors have no health-check payload.
+    error.checks;
+  }
+  // @ts-expect-error The API does not implement this path.
+  await client.GET("/api/v1/users");
+  // @ts-expect-error The API does not accept POST on liveness.
+  await client.POST("/health/live");
+  // @ts-expect-error This operation does not accept a request body.
+  await client.GET("/health/live", { body: { value: 1 } });
+  // @ts-expect-error The API says request_id is a string, not a number.
+  const wrongId: ApiError["request_id"] = 1;
+  // @ts-expect-error The serialized response always includes its status.
+  const missingStatus: components["schemas"]["LiveResponse"] = {};
+  void [wrongId, missingStatus];
+}
+
+void checkConsumer; // Compilation only: no network request is executed by this file.

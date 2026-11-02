@@ -8,12 +8,24 @@ from starlette.responses import JSONResponse
 
 
 class ErrorResponse(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
 
     code: str
     message: str
-    request_id: str
+    request_id: str = Field(json_schema_extra={"format": "uuid"})
     details: list[str] = Field(default_factory=list)
+
+
+RESPONSE_HEADERS = {
+    "X-Request-ID": {
+        "description": "Server-generated correlation identifier.",
+        "schema": {"type": "string", "format": "uuid"},
+    },
+    "Cache-Control": {
+        "description": "Responses must not be cached.",
+        "schema": {"type": "string", "const": "no-store"},
+    },
+}
 
 
 def error_response(

@@ -8,7 +8,7 @@ from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException
 
 from app.core.config import ConfigurationError, Settings, load_settings
-from app.core.errors import ErrorResponse, http_error, validation_error
+from app.core.errors import RESPONSE_HEADERS, ErrorResponse, http_error, validation_error
 from app.core.logging import event
 from app.core.middleware import RequestContextMiddleware
 from app.health import health_engine, router
@@ -41,7 +41,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         redoc_url=None,
         openapi_url="/api/v1/openapi.json",
         redirect_slashes=False,
-        responses={code: {"model": ErrorResponse} for code in (404, 405, 422, 500)},
+        responses={
+            200: {"headers": RESPONSE_HEADERS},
+            **{
+                code: {"model": ErrorResponse, "headers": RESPONSE_HEADERS}
+                for code in (404, 405, 422, 500)
+            },
+        },
     )
     app.add_middleware(RequestContextMiddleware)
     app.add_exception_handler(HTTPException, http_error)

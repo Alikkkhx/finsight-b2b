@@ -4,13 +4,13 @@ import logging
 from typing import Literal
 
 from fastapi import APIRouter, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.config import Settings
-from app.core.errors import ErrorResponse, error_response
+from app.core.errors import RESPONSE_HEADERS, ErrorResponse, error_response
 from app.core.logging import event
 from app.db.connection import database_url
 
@@ -18,12 +18,18 @@ router = APIRouter(tags=["health"])
 
 
 class LiveResponse(BaseModel):
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
     status: Literal["alive"] = "alive"
 
 
+class ReadyChecks(BaseModel):
+    postgresql: Literal["up"]
+
+
 class ReadyResponse(BaseModel):
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
     status: Literal["ready"] = "ready"
-    checks: dict[Literal["postgresql"], Literal["up"]]
+    checks: ReadyChecks
 
 
 def health_engine(settings: Settings) -> Engine:
@@ -50,7 +56,7 @@ async def live() -> LiveResponse:
     "/health/ready",
     response_model=ReadyResponse,
     operation_id="health_ready",
-    responses={503: {"model": ErrorResponse}},
+    responses={503: {"model": ErrorResponse, "headers": RESPONSE_HEADERS}},
 )
 def ready(request: Request):
     try:
