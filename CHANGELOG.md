@@ -1,5 +1,11 @@
 **История изменений**
 
+**02.11.2026 — шаг 0.7, Redis/Celery foundation**
+
+- Добавлены private Redis ACL/AOF и shared Linux backend worker, JSON-only single probe, bounded execution/result lifecycle, nonroot runtime и file CredentialProvider без паролей в URL.
+- Добавлены queue unit/live tests, opt-in Linux checks image/profile, реальные failure/reconnect проверки и безопасная диагностика; business jobs/outbox пока не реализованы.
+- Инструкции: [queue](docs/queue.md), решение: [ADR-0013](docs/decisions/0013-system-queue.md), статус проверок: [step-0.7](docs/validation/step-0.7.md). Следующий 0.8 не начат.
+
 **02.11.2026 — шаг 0.6, Next.js shell**
 
 - Создан web shell с App Router, server-side health requests через generated contracts, ручным refresh и безопасными состояниями загрузки/ошибок.

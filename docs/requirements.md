@@ -12,6 +12,8 @@
 
 В 0.6 web adapter сохраняет одного владельца backend logic (часть FS-002), использует generated client и guards реального health (часть FS-022), добавляет loading/error/refresh/keyboard/responsive UI (начальная часть FS-023). Код/проверки: [reader](../apps/web/features/system-status/read-health.ts), [unit](../apps/web/tests/health.test.ts), [browser](../apps/web/tests/e2e/system.spec.ts), [ADR-0012](decisions/0012-web-shell.md), фактическая приёмка и FS-029: [step-0.6](validation/step-0.6.md). Business UX/permissions этим не закрыты.
 
+В 0.7 проверяется транспортная часть FS-026 и общий backend runtime (FS-002): [factory](../apps/api/app/workers/application.py), [unit](../apps/api/tests/test_queue.py), [Linux live suite](../apps/api/tests/integration/redis_queue.py), [ADR-0013](decisions/0013-system-queue.md). Private credentials/logs относятся к части FS-025; процесс FS-029 отражён в [step-0.7](validation/step-0.7.md). Jobs/outbox, tenant/branch permissions и идемпотентный business effect этим не закрыты.
+
 | ID | Требование / инвариант | Нормативный раздел | Решение | Будущая проверка |
 |---|---|---|---|---|
 | FS-001 | Два сценария: падение KPI и рост проблемных клиентов; synthetic-only демо | [§1](TECHNICAL_SPEC.md#section-1), [§23](TECHNICAL_SPEC.md#section-23) | [ADR-0001](decisions/0001-modular-monolith.md) | Два E2E без LLM из чистой базы |

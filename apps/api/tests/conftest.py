@@ -42,6 +42,15 @@ def pytest_runtest_makereport(item, call):
     directory = Path(os.environ.get("FINSIGHT_DB_SECRET_DIR", API.parents[1] / ".local/db"))
     if report.failed and report.longrepr:
         safe = str(report.longrepr)
+        queue_file = Path(
+            os.environ.get(
+                "FINSIGHT_QUEUE_SECRET_FILE", API.parents[1] / ".local/queue/queue-password"
+            )
+        )
+        if queue_file.is_file():
+            secret = queue_file.read_text(encoding="utf-8").strip()
+            if secret:
+                safe = safe.replace(secret, "[REDACTED]")
         if directory.is_dir():
             for file in directory.glob("*-password"):
                 secret = file.read_text(encoding="utf-8").strip()

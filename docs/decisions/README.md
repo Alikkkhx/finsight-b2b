@@ -1,6 +1,6 @@
 **Архитектурные решения**
 
-ADR-0001…0007 приняты в шаге 0.1 как рабочая база синтетического демо; ADR-0008 добавлен в 0.2 для workspace, ADR-0009 — в 0.3 для PostgreSQL/Alembic, ADR-0010 — в 0.4 для HTTP runtime, ADR-0011 — в 0.5 для generated contracts, ADR-0012 — в 0.6 для web shell. Они фиксируют решения и ограничения; фактическая реализация и проверки отражаются отдельно в журнале шагов. Готовность к банковскому пилоту этим реестром не подтверждается. Изменение решения оформляется новым ADR со ссылкой на заменяемый и обновлением ТЗ/контрактов.
+ADR-0001…0007 приняты в шаге 0.1 как рабочая база синтетического демо; ADR-0008 добавлен в 0.2 для workspace, ADR-0009 — в 0.3 для PostgreSQL/Alembic, ADR-0010 — в 0.4 для HTTP runtime, ADR-0011 — в 0.5 для contracts, ADR-0012 — в 0.6 для web shell, ADR-0013 — в 0.7 для системной очереди. Они фиксируют решения и ограничения; фактическая реализация и проверки отражаются отдельно в журнале шагов. Готовность к банковскому пилоту этим реестром не подтверждается. Изменение решения оформляется новым ADR со ссылкой на заменяемый и обновлением ТЗ/контрактов.
 
 | ADR | Решение |
 |---|---|
@@ -16,5 +16,6 @@ ADR-0001…0007 приняты в шаге 0.1 как рабочая база с
 | [0010](0010-api-runtime.md) | FastAPI lifespan, configuration, health и safe HTTP/logging contracts |
 | [0011](0011-generated-api-contracts.md) | Offline OpenAPI export, generated TypeScript client и drift check |
 | [0012](0012-web-shell.md) | Next.js Server Components, local health integration и UI состояния |
+| [0013](0013-system-queue.md) | Redis/Celery, Linux shared-backend worker и техническая probe |
 
 Нормативные детали: [ТЗ](../TECHNICAL_SPEC.md). Применимость решений и проверки: [requirements](../requirements.md). Шаги реализации: [PLAN](../PLAN.md).

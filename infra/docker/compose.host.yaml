@@ -1,5 +1,12 @@
 # Explicit loopback access for host-side uv/Alembic/Pytest only.
 services:
+  redis:
+    networks: [queue, host_access]
+    ports:
+      - target: 6379
+        published: "${FINSIGHT_REDIS_PORT:-56379}"
+        host_ip: 127.0.0.1
+        protocol: tcp
   postgres:
     networks:
       - database

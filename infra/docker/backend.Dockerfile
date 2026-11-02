@@ -1,0 +1,26 @@
+FROM ghcr.io/astral-sh/uv:0.13.6@sha256:af22a52f5eafef3d78e551599d405c02df61919d18028f0cea8eda93bc9986d0 AS uv
+FROM python:3.14.10-slim-bookworm@sha256:516b51cb9db2ef061e465c803e50f64361b82cefd91e525b889b967b83e83527 AS dependencies
+COPY --from=uv /uv /usr/local/bin/uv
+ENV UV_PYTHON_DOWNLOADS=never UV_LINK_MODE=copy
+WORKDIR /opt/finsight
+COPY pyproject.toml uv.lock ./
+COPY apps/api/pyproject.toml apps/api/pyproject.toml
+RUN uv sync --locked --no-dev --all-packages
+
+FROM dependencies AS checks
+RUN uv sync --locked --all-packages --no-install-package ruff
+COPY apps/api/app apps/api/app
+COPY apps/api/tests apps/api/tests
+COPY scripts/init_local_queue.py scripts/init_local_queue.py
+ENV PATH="/opt/finsight/.venv/bin:${PATH}" PYTHONDONTWRITEBYTECODE=1
+USER 10001:10001
+CMD ["python", "-m", "pytest", "apps/api/tests/integration/redis_queue.py", "-q", "-W", "error", "-p", "no:cacheprovider"]
+
+FROM python:3.14.10-slim-bookworm@sha256:516b51cb9db2ef061e465c803e50f64361b82cefd91e525b889b967b83e83527 AS runtime
+RUN groupadd --gid 10001 finsight && useradd --uid 10001 --gid 10001 --no-create-home finsight
+ENV PATH="/opt/finsight/.venv/bin:${PATH}" PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+WORKDIR /opt/finsight/apps/api
+COPY --from=dependencies /opt/finsight/.venv /opt/finsight/.venv
+COPY apps/api/app ./app
+USER 10001:10001
+CMD ["python", "-m", "app.workers", "worker"]

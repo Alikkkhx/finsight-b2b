@@ -13,6 +13,10 @@ EVENTS = {
     "api_started",
     "api_stopped",
     "configuration_invalid",
+    "worker_started",
+    "worker_stopped",
+    "probe_completed",
+    "queue_failed",
 }
 LOGGER = logging.getLogger("finsight.api")
 

@@ -6,7 +6,7 @@ FinSight AI — рабочий инструмент сотрудника бан�
 
 Главный результат — воспроизводимое расследование, которое сотрудник может проверить и использовать при обсуждении дальнейших действий. Dashboard, AI-интерфейс и отчёты предоставляют разные способы работы с этим результатом.
 
-**Статус проекта: Next.js shell, шаг 0.6.** Созданы workspaces, PostgreSQL/Alembic, FastAPI с live/ready, безопасными ошибками и JSON logs, OpenAPI/TypeScript client и первый web-экран с настоящей проверкой соединения. Актуальный статус приёмки: [журнал 0.6](docs/validation/step-0.6.md). Авторизация, банковская аналитика и CI ещё не реализованы. Описанные ниже возможности продукта — требования и план реализации. Репозиторий: `Alikkkhx/finsight-b2b`.
+**Статус проекта: Redis/Celery foundation, шаг 0.7.** Созданы workspaces, PostgreSQL/Alembic, FastAPI/OpenAPI client, Next.js status shell, приватный Redis и Linux worker из общего backend-кода с настоящей технической probe-задачей. Актуальный статус приёмки: [журнал 0.7](docs/validation/step-0.7.md). Авторизация, банковская аналитика и CI ещё не реализованы. Описанные ниже возможности продукта — требования и план реализации. Репозиторий: `Alikkkhx/finsight-b2b`.
 
 Документация: [ТЗ v1.2](docs/TECHNICAL_SPEC.md) · [правила AGENTS](AGENTS.md) · [архитектура](docs/architecture/overview.md) · [ADR](docs/decisions/README.md) · [план шагов](docs/PLAN.md) · [трассировка требований](docs/requirements.md) · [проверки](docs/validation/README.md).
 
@@ -19,6 +19,8 @@ API: FastAPI **0.162.0**, Pydantic **2.14.2**, pydantic-settings **2.16.2**, Uvi
 Контракты: openapi-typescript **7.13.0**, openapi-fetch **0.17.0**, Redocly **1.34.22**; локальный TypeScript **5.9.3** для peer-compatible tooling, root consumer проверяется **6.0.3**. `pnpm contracts:generate` обновляет OpenAPI/типы, `pnpm check:contracts` проверяет актуальность, build и consumer. DB/server/credentials для генерации не нужны. Инструкции и dependency fixes: [contracts](docs/api/contracts.md).
 
 Web: Next.js **16.4.3**, React/React DOM **19.3.1**, Tailwind **4.3.3**, Lucide **1.66.0**, IBM Plex Sans Variable **5.3.0** с локальной кириллицей; Playwright **1.64.1** и axe **4.14.0**. Команды: `pnpm dev:web`, `pnpm check:web`, `pnpm build:web`, `pnpm start:web`. Экран показывает подтверждённый статус API/БД и ошибки, поддерживает ручную повторную проверку. Адрес API остаётся server-only. Запуск и browser checks: [web](docs/web.md).
+
+Очередь: Redis server **8.10.3**, Celery **5.6.3**, Kombu **5.6.2**, redis-py **6.4.0**. Worker работает в Linux-контейнере с Python 3.14.10 и тем же backend-кодом; файлы секретов вне Git, Redis ACL и JSON-only transport, bounded tasks и result TTL. Настройка и реальные проверки: [queue](docs/queue.md). Durable business jobs/outbox остаются Phase 2.
 
 **Первый результат продукта.** Пользователь спрашивает:
 
@@ -152,7 +154,7 @@ Frontend отображает результаты backend и не дублир�
 
 Модуль владеет своими API, schemas, services, repositories и предметными тестами. Общие `core`, `db` и `workers` предоставляют техническую инфраструктуру. Каталог `analytics` содержит чистые математические примитивы, а не вторую независимую реализацию KPI.
 
-**Структура репозитория.** Следующее дерево описывает целевую структуру. После 0.6 существуют документы, workspaces/lockfiles, Next.js app/layout/status shell с browser tests, FastAPI/core/db/health/exporter, Alembic harness, API/DB/contract tests, generated TypeScript client и PostgreSQL-only Compose. Доменные модули, генератор данных и CI появятся в последующих отдельных шагах.
+**Структура репозитория.** Следующее дерево описывает целевую структуру. После 0.7 существуют документы, workspaces/lockfiles, Next.js status shell, FastAPI/core/db/health/exporter/workers, Alembic harness, API/DB/queue/contract/browser tests, generated TypeScript client, backend Dockerfile и Compose PostgreSQL/Redis/worker. Проверочный container включается только profile checks. Доменные модули, генератор данных и CI появятся в последующих отдельных шагах.
 
 ```text
 finsight-b2b/
@@ -434,7 +436,7 @@ Customer report дополнительно указывает определен
 
 Профиль нагрузки, cold/warm cache, версии и реальные ресурсы фиксируются в benchmark report. Для демо целевые backup RPO — 24 часа, RTO — 4 часа; подтверждение требует restore drill. Банковский SLA в демо не обещается.
 
-**План разработки.** Документы 0.1, workspace/tooling 0.2, database foundation 0.3, FastAPI foundation 0.4, contracts pipeline 0.5 и Next.js shell 0.6 созданы; бизнес-функции ещё не реализованы. Готовность каждого шага определяется фактическими проверками в его журнале. Фаза — группа небольших шагов, а не задача на одну генерацию. После реализации, проверок, исправлений и отчёта текущего шага агент останавливается и ждёт подтверждения владельца. Детальное разбиение Phase 0: [PLAN](docs/PLAN.md).
+**План разработки.** Документы 0.1, tooling 0.2, database 0.3, FastAPI 0.4, contracts 0.5, Next.js shell 0.6 и Redis/Celery foundation 0.7 созданы; бизнес-функции ещё не реализованы. Готовность каждого шага определяется фактическими проверками в его журнале. Фаза — группа небольших шагов, а не задача на одну генерацию. После реализации, проверок, исправлений и отчёта текущего шага агент останавливается и ждёт подтверждения владельца. Детальное разбиение Phase 0: [PLAN](docs/PLAN.md).
 
 | Фаза | Результат |
 |---|---|
@@ -463,7 +465,7 @@ Phase 0 ограничивается фундаментом: без предме
 
 Исправления и необходимые повторные проверки внутри уже начатого шага выполняются до его завершения без отдельных запросов на каждый баг. Если обязательная проверка недоступна из-за окружения или есть неустранённый блокирующий дефект, шаг не объявляется принятым. Причина, влияние и способ устранения записываются; новая функциональность поверх незакрытого шага не начинается. Неизвестные дефекты нельзя объявлять отсутствующими только на основании зелёных тестов.
 
-Шаги **0.1–0.3** создали документы, workspaces и PostgreSQL/Alembic; **0.4** добавил FastAPI shell, **0.5** — contracts pipeline, **0.6** — web shell. Проверки: [0.1](docs/validation/step-0.1.md), [0.2](docs/validation/step-0.2.md), [0.3](docs/validation/step-0.3.md), [0.4](docs/validation/step-0.4.md), [0.5](docs/validation/step-0.5.md), [0.6](docs/validation/step-0.6.md). Следующий **0.7** — Redis/Celery — описан в [плане](docs/PLAN.md), но не начат и требует отдельного указания владельца.
+Шаги **0.1–0.3** создали документы, workspaces и PostgreSQL/Alembic; **0.4** добавил FastAPI shell, **0.5** — contracts, **0.6** — web shell, **0.7** — Redis/Celery. Проверки: [0.1](docs/validation/step-0.1.md), [0.2](docs/validation/step-0.2.md), [0.3](docs/validation/step-0.3.md), [0.4](docs/validation/step-0.4.md), [0.5](docs/validation/step-0.5.md), [0.6](docs/validation/step-0.6.md), [0.7](docs/validation/step-0.7.md). Следующий **0.8** — приватный S3 adapter/SeaweedFS — описан в [плане](docs/PLAN.md), но не начат и требует отдельного указания владельца.
 
 **Тестирование и критерии готовности.**
 
@@ -535,4 +537,4 @@ pnpm check
 9. Исправлять выявленные дефекты текущего шага и выполнять необходимые повторные проверки до завершения. Не обходить failing checks и не переходить дальше при блокирующей ошибке.
 10. Сохранять документацию, независимые контрольные расчёты и воспроизводимые результаты по шагам, чтобы реализацию можно было проверить и объяснить, в том числе на дипломной защите.
 
-Ближайшая будущая задача — **шаг 0.7 внутри Phase 0**, только после отдельного указания владельца и завершения обязательных проверок 0.6. Текущая задача заканчивается на 0.6; реализация следующего шага автоматически не запускается.
+Ближайшая будущая задача — **шаг 0.8 внутри Phase 0**, только после отдельного указания владельца и завершения обязательных проверок 0.7. Текущая задача заканчивается на 0.7; реализация следующего шага автоматически не запускается.
