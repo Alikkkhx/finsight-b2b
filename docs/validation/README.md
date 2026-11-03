@@ -11,6 +11,7 @@
 | 0.7 | [step-0.7](step-0.7.md) | Redis ACL, shared Linux Celery worker, реальная задача и outage/recovery |
 | 0.8 | [step-0.8](step-0.8.md) | Private S3, реальные операции/denials/integrity и сетевой периметр |
 | 0.9 | [step-0.9](step-0.9.md) | Общий Compose/CI, чистый запуск, triple readiness и реальные HTTP/browser outages |
+| Продуктовое уточнение 04.11.2026 | [product-review](product-review-2026-11-04.md) | Конкурентные утверждения, приоритеты демо/пилота, согласованность документов; без начала Phase 1 |
 
 Для чистого checkout сначала следовать [development](../development.md), затем выполнить `pnpm check` и `git diff --check`. Отдельная проверка документов: `uv run --locked python docs/validation/check_documents.py`. Скрипт использует только стандартную библиотеку Python; он читает файлы и ничего не меняет. Это вспомогательное средство, не приложение и не бизнес-реализация.
 

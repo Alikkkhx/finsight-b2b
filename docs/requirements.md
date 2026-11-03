@@ -52,3 +52,5 @@
 | FS-030 | Материалы диплома воспроизводимы, pilot остаётся отдельной проверкой | [§21](TECHNICAL_SPEC.md#section-21), [§23](TECHNICAL_SPEC.md#section-23) | [PLAN](PLAN.md) | Фактические эксперименты/ограничения, без выдуманного внедрения |
 
 Численная основа: [expected_acceptance.json](validation/expected_acceptance.json). Структурная/арифметическая проверка документов: [check_documents.py](validation/check_documents.py). Реальное исполнение функций, RLS, jobs и UI проверяется только после их реализации.
+
+Продуктовое уточнение 04.11.2026: [PRODUCT_STRATEGY](PRODUCT_STRATEGY.md) связывает приоритеты владельца с существующими FS-001…030. Новых закрытых требований не заявлено. Air gap, локальная LLM, дополнительные portfolio/column policies, DWH, формальный review workflow, alerts, What-If, graph/ML, KZ и PPTX пока являются условиями будущего пилота либо кандидатами расширения. Они получают отдельные требования/ADR и проверки при согласовании соответствующего шага, без изменения нынешних oracle.
