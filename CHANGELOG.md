@@ -4,6 +4,7 @@
 
 - Добавлены API/web/migrate/полный checks profile, тройной readiness и четыре независимых UI states; private roles/mounts/сети сохранены.
 - Добавлены local/WSL startup scripts, реальные HTTP/browser outage/recovery, pinned read-only GitHub Actions и dependency/image audits.
+- Исправлены PG startup race/CRLF и WSL web port forwarding; обновлён SeaweedFS, пересобран gosu, удалены неиспользуемые pip/npm из runtime images. Полные findings и остаточные ограничения сохранены в отчёте.
 - [Run](docs/run.md), [ADR-0015](docs/decisions/0015-compose-ci-readiness.md), [фактическая приёмка](docs/validation/step-0.9.md). Phase 1 не начата.
 
 **02.11.2026 — шаг 0.8, private S3 foundation**

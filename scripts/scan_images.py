@@ -44,8 +44,11 @@ def main():
         archive = directory / (stem + ".tar")
         output = directory / (stem + ".json")
         docker_archive = stack.docker_root + "/.local/security/" + archive.name
-        stack.docker("image", "save", "--output", docker_archive, identity)
         try:
+            stack.docker("image", "save", "--output", docker_archive, identity)
+            # docker save creates 0600 under the host UID. Container root with ALL
+            # capabilities dropped cannot bypass that UID's permissions on Linux.
+            archive.chmod(0o444)
             command = [
                 "run",
                 "--rm",
@@ -59,7 +62,7 @@ def main():
                 "-v",
                 temp_volume + ":/tmp",
                 "-v",
-                stack.docker_root + "/.local/security:/scan:ro",
+                docker_archive + ":/scan/image.tar:ro",
                 "-v",
                 cache_volume + ":/cache",
                 SCANNER,
@@ -75,7 +78,7 @@ def main():
                 "--format",
                 "json",
                 "--input",
-                "/scan/" + archive.name,
+                "/scan/image.tar",
             ]
             scan = subprocess.run(
                 stack.prefix + ["docker", *command],
@@ -86,7 +89,7 @@ def main():
                 timeout=900,
             )
             if scan.returncode:
-                # Scanner sees public image archives only; keep diagnostics local.
+                # Scanner sees secret-free image archives only.
                 (directory / "scan-error.log").write_text(scan.stderr, encoding="utf-8")
                 # This container receives no application secrets, Docker socket or auth config.
                 # Retain bounded diagnostics in CI, rather than losing them with its runner.
@@ -156,7 +159,10 @@ def main():
         finally:
             # Only our exact single exported image file, never a directory or data volume.
             assert archive.resolve().parent == directory.resolve()
-            archive.unlink(missing_ok=True)
+            if archive.exists():
+                # Windows maps chmod(0444) to read-only; clear it before unlinking.
+                archive.chmod(0o600)
+                archive.unlink()
     audit.write_text(
         json.dumps(
             {
