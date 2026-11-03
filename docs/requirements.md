@@ -16,6 +16,8 @@
 
 В 0.8 реализована storage-часть FS-025 и общий backend adapter FS-002: [adapter](../apps/api/app/storage/adapter.py), [offline](../apps/api/tests/test_storage.py), [Linux S3 suite](../apps/api/tests/integration/s3_storage.py), [ADR-0014](decisions/0014-private-object-storage.md). Фактическая приёмка FS-029 — [step-0.8](validation/step-0.8.md). Tenant/branch ownership, upload parser, retention и report permissions остаются своими последующими фазами.
 
+В 0.9 объединены runtime interfaces (FS-002), generated triple-readiness (часть FS-022), отдельные UI states (часть FS-023), private topology/secret mounts и audits (часть FS-025). [ADR-0015](decisions/0015-compose-ci-readiness.md), [HTTP suite](../apps/api/tests/integration/stack_http.py), [failure/browser driver](../scripts/verify_stack.py), [CI](../.github/workflows/ci.yml), [приёмка](validation/step-0.9.md). Business RBAC/tenant isolation, ingestion и финансовые расчёты остаются своими последующими фазами.
+
 | ID | Требование / инвариант | Нормативный раздел | Решение | Будущая проверка |
 |---|---|---|---|---|
 | FS-001 | Два сценария: падение KPI и рост проблемных клиентов; synthetic-only демо | [§1](TECHNICAL_SPEC.md#section-1), [§23](TECHNICAL_SPEC.md#section-23) | [ADR-0001](decisions/0001-modular-monolith.md) | Два E2E без LLM из чистой базы |

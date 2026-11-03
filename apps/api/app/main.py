@@ -1,7 +1,7 @@
 """FastAPI factory. Importing this module does not read secrets or open connections."""
 
 import logging
-from contextlib import asynccontextmanager
+from contextlib import ExitStack, asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
@@ -11,7 +11,7 @@ from app.core.config import ConfigurationError, Settings, load_settings
 from app.core.errors import RESPONSE_HEADERS, ErrorResponse, http_error, validation_error
 from app.core.logging import event
 from app.core.middleware import RequestContextMiddleware
-from app.health import health_engine, router
+from app.health import health_resources, router
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -19,17 +19,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        stack = ExitStack()
         try:
-            engine = health_engine(settings)
+            resources = stack.enter_context(health_resources(settings))
         except OSError, ValueError:
-            event("configuration_invalid", level=logging.ERROR, code="INVALID_DB_CREDENTIALS")
-            raise ConfigurationError("API database credentials are missing or invalid") from None
-        app.state.health_engine = engine
+            stack.close()
+            event(
+                "configuration_invalid", level=logging.ERROR, code="INVALID_DEPENDENCY_CREDENTIALS"
+            )
+            raise ConfigurationError("API dependency credentials are missing or invalid") from None
+        app.state.health_engine = resources.engine
+        app.state.health_resources = resources
         event("api_started")
         try:
             yield
         finally:
-            engine.dispose()
+            stack.close()
             event("api_stopped")
 
     app = FastAPI(

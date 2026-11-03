@@ -19,6 +19,8 @@ EVENTS = {
     "queue_failed",
     "storage_checked",
     "storage_failed",
+    "migration_completed",
+    "migration_failed",
 }
 LOGGER = logging.getLogger("finsight.api")
 

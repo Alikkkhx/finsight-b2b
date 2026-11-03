@@ -1,8 +1,149 @@
 name: finsight-dev
 
+x-runtime-env: &runtime-env
+  FINSIGHT_ENVIRONMENT: development
+  FINSIGHT_RUNTIME_PROFILE: compose
+  FINSIGHT_DB_HOST: postgres
+  FINSIGHT_DB_PORT: "5432"
+  FINSIGHT_DB_SECRET_DIR: /run/secrets/db
+  FINSIGHT_REDIS_HOST: redis
+  FINSIGHT_REDIS_PORT: "6379"
+  FINSIGHT_QUEUE_SECRET_FILE: /run/secrets/queue-password
+  FINSIGHT_S3_SECRET_FILE: /run/secrets/storage_credentials
+
+x-runtime-secrets: &runtime-secrets
+  - source: runtime_password
+    target: db/runtime-password
+  - source: queue_password
+    target: queue-password
+  - source: storage_credentials
+    target: storage_credentials
+
 services:
+  migrate:
+    build:
+      context: .
+      dockerfile: infra/docker/backend.Dockerfile
+      target: runtime
+    image: finsight-backend:dev
+    command: [python, -m, app.db.migrate]
+    environment:
+      FINSIGHT_RUNTIME_PROFILE: compose
+      FINSIGHT_DB_HOST: postgres
+      FINSIGHT_DB_PORT: "5432"
+      FINSIGHT_DB_SECRET_DIR: /run/secrets/db
+    secrets:
+      - source: migrator_password
+        target: db/migrator-password
+    networks: [database]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    read_only: true
+    tmpfs: ["/tmp:size=16777216,noexec,nosuid,nodev"]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 256m
+    cpus: 1
+    pids_limit: 64
+
+  api:
+    build:
+      context: .
+      dockerfile: infra/docker/backend.Dockerfile
+      target: runtime
+    image: finsight-backend:dev
+    command: [python, -m, app]
+    environment:
+      <<: *runtime-env
+      FINSIGHT_API_HOST: 0.0.0.0
+    secrets: *runtime-secrets
+    networks: [backend, database, queue, storage]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      storage-s3:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, python, -m, app.healthcheck]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 10s
+    read_only: true
+    tmpfs: ["/tmp:size=67108864,noexec,nosuid,nodev"]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 512m
+    cpus: 1
+    pids_limit: 64
+    init: true
+
+  web:
+    build:
+      context: .
+      dockerfile: infra/docker/web.Dockerfile
+      target: runtime
+    image: finsight-web:dev
+    environment:
+      FINSIGHT_RUNTIME_PROFILE: compose
+      FINSIGHT_API_URL: http://api:8000
+    networks: [edge, backend]
+    ports:
+      - target: 3000
+        published: "${FINSIGHT_WEB_PORT:-3000}"
+        host_ip: 127.0.0.1
+        protocol: tcp
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 10s
+      retries: 8
+      start_period: 10s
+    read_only: true
+    tmpfs: ["/tmp:size=67108864,noexec,nosuid,nodev"]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 512m
+    cpus: 1
+    pids_limit: 64
+    init: true
+
+  backend-check:
+    profiles: [checks]
+    build:
+      context: .
+      dockerfile: infra/docker/backend.Dockerfile
+      target: checks
+    image: finsight-backend-checks:dev
+    command: [python, -m, pytest, -q, -W, error, -p, no:cacheprovider]
+    environment:
+      <<: *runtime-env
+      FINSIGHT_ENVIRONMENT: test
+    secrets:
+      - source: runtime_password
+        target: db/runtime-password
+      - source: migrator_password
+        target: db/migrator-password
+      - source: queue_password
+        target: queue-password
+      - source: storage_credentials
+        target: storage_credentials
+    networks: [backend, database, queue, storage]
+    read_only: true
+    tmpfs: ["/tmp:size=67108864,noexec,nosuid,nodev"]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 512m
+    pids_limit: 64
+
   storage-core:
-    image: chrislusf/seaweedfs:4.51@sha256:f7a49e3f3972ebed5be2ed4befa4a0c68eb7bdddba6e692d42729ceb545134b8
+    image: chrislusf/seaweedfs:4.52@sha256:57877e32bb90073b37dc109b438ba66e84fd5ed9ced5f5c04f56444ef243ce59
     user: seaweed
     command:
       - mini
@@ -117,15 +258,13 @@ services:
       dockerfile: infra/docker/backend.Dockerfile
       target: runtime
     image: finsight-backend:dev
-    environment:
-      FINSIGHT_ENVIRONMENT: development
-      FINSIGHT_REDIS_HOST: redis
-      FINSIGHT_REDIS_PORT: "6379"
-      FINSIGHT_QUEUE_SECRET_FILE: /run/secrets/queue-password
-    secrets:
-      - source: queue_password
-        target: queue-password
+    environment: *runtime-env
+    secrets: *runtime-secrets
     depends_on:
+      migrate:
+        condition: service_completed_successfully
+      storage-s3:
+        condition: service_healthy
       redis:
         condition: service_healthy
     healthcheck:
@@ -134,9 +273,9 @@ services:
       timeout: 12s
       retries: 3
       start_period: 15s
-    networks: [queue]
+    networks: [database, queue, storage]
     read_only: true
-    tmpfs: ["/tmp:size=16777216,noexec,nosuid,nodev"]
+    tmpfs: ["/tmp:size=67108864,noexec,nosuid,nodev"]
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     mem_limit: 512m
@@ -169,7 +308,10 @@ services:
     pids_limit: 64
 
   postgres:
-    image: postgres:18.6-bookworm@sha256:5c4783a8cc3f0074912164f94dfa1be4e043438f0f707cf968d7af9a0d31a2c8
+    build:
+      context: .
+      dockerfile: infra/docker/postgres.Dockerfile
+    image: finsight-postgres:dev
     environment:
       POSTGRES_USER: finsight_bootstrap
       POSTGRES_DB: finsight
@@ -183,7 +325,7 @@ services:
       - postgres_data:/var/lib/postgresql
       - ./infra/docker/postgres/01-roles.sql:/docker-entrypoint-initdb.d/01-roles.sql:ro
     healthcheck:
-      test: [CMD-SHELL, 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      test: [CMD-SHELL, 'PGCONNECT_TIMEOUT=2 PGPASSWORD="$$(tr -d "\r\n" < /run/secrets/runtime_password)" psql -X -w -h 127.0.0.1 -U finsight_runtime -d "$${POSTGRES_DB}" -tAc "SELECT 1" | grep -qx 1']
       interval: 3s
       timeout: 3s
       retries: 20
@@ -195,6 +337,9 @@ services:
       - no-new-privileges:true
 
 networks:
+  edge:
+  backend:
+    internal: true
   storage:
     internal: true
   queue:

@@ -1,5 +1,11 @@
 **История изменений**
 
+**04.11.2026 — шаг 0.9, общий Compose/CI**
+
+- Добавлены API/web/migrate/полный checks profile, тройной readiness и четыре независимых UI states; private roles/mounts/сети сохранены.
+- Добавлены local/WSL startup scripts, реальные HTTP/browser outage/recovery, pinned read-only GitHub Actions и dependency/image audits.
+- [Run](docs/run.md), [ADR-0015](docs/decisions/0015-compose-ci-readiness.md), [фактическая приёмка](docs/validation/step-0.9.md). Phase 1 не начата.
+
 **02.11.2026 — шаг 0.8, private S3 foundation**
 
 - Добавлены private SeaweedFS/HAProxy storage node и file credentials, S3 adapter с typed keys, bounded staging, SHA-256 и conditional Put; служебные ports остаются на loopback.

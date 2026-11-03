@@ -2,25 +2,13 @@
 
 import re
 from pathlib import Path
-from typing import Literal
 
-from pydantic import Field, ValidationError
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import ValidationError
 from redis.credentials import CredentialProvider
 
-from app.core.config import ConfigurationError
+from app.core.config import ConfigurationError, QueueSettings
 
 ROOT = Path(__file__).resolve().parents[4]
-
-
-class QueueSettings(BaseSettings):
-    model_config = SettingsConfigDict(
-        env_prefix="FINSIGHT_", frozen=True, hide_input_in_errors=True
-    )
-    environment: Literal["development", "test"] = "development"
-    redis_host: Literal["127.0.0.1", "::1", "redis"] = "127.0.0.1"
-    redis_port: int = Field(default=56379, ge=1, le=65535)
-    queue_secret_file: Path = Field(default=Path(".local/queue/queue-password"), repr=False)
 
 
 def queue_settings() -> QueueSettings:
@@ -31,8 +19,11 @@ def queue_settings() -> QueueSettings:
 
 
 class QueueCredentials(CredentialProvider):
+    def __init__(self, settings: QueueSettings | None = None):
+        self.settings = settings if settings is not None else queue_settings()
+
     def get_credentials(self) -> tuple[str, str]:
-        path = queue_settings().queue_secret_file
+        path = self.settings.queue_secret_file
         if not path.is_absolute():
             path = ROOT / path
         try:

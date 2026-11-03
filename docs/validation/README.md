@@ -10,6 +10,7 @@
 | 0.6 | [step-0.6](step-0.6.md) | Next.js shell, build/type/lint, настоящий API в браузере и outage/recovery |
 | 0.7 | [step-0.7](step-0.7.md) | Redis ACL, shared Linux Celery worker, реальная задача и outage/recovery |
 | 0.8 | [step-0.8](step-0.8.md) | Private S3, реальные операции/denials/integrity и сетевой периметр |
+| 0.9 | [step-0.9](step-0.9.md) | Общий Compose/CI, чистый запуск, triple readiness и реальные HTTP/browser outages |
 
 Для чистого checkout сначала следовать [development](../development.md), затем выполнить `pnpm check` и `git diff --check`. Отдельная проверка документов: `uv run --locked python docs/validation/check_documents.py`. Скрипт использует только стандартную библиотеку Python; он читает файлы и ничего не меняет. Это вспомогательное средство, не приложение и не бизнес-реализация.
 

@@ -55,10 +55,22 @@
             "const": "up",
             "title": "Postgresql",
             "type": "string"
+          },
+          "redis": {
+            "const": "up",
+            "title": "Redis",
+            "type": "string"
+          },
+          "s3": {
+            "const": "up",
+            "title": "S3",
+            "type": "string"
           }
         },
         "required": [
-          "postgresql"
+          "postgresql",
+          "redis",
+          "s3"
         ],
         "title": "ReadyChecks",
         "type": "object"

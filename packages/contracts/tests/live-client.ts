@@ -22,7 +22,7 @@ assert.match(live.response.headers.get("x-request-id") ?? "", /^[0-9a-f-]{36}$/)
 const ready = await client.GET("/health/ready", { signal: AbortSignal.timeout(7000) });
 if (expected === "up") {
   assert.equal(ready.response.status, 200);
-  assert.deepEqual(ready.data, { status: "ready", checks: { postgresql: "up" } });
+  assert.deepEqual(ready.data, { status: "ready", checks: { postgresql: "up", redis: "up", s3: "up" } });
   assert.equal(ready.error, undefined);
 } else {
   assert.equal(ready.response.status, 503);

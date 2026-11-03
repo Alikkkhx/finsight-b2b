@@ -41,7 +41,7 @@ def test_serialized_output_fields_and_headers_are_documented():
     definitions = schema["components"]["schemas"]
     assert set(definitions["LiveResponse"]["required"]) == {"status"}
     assert set(definitions["ReadyResponse"]["required"]) == {"status", "checks"}
-    assert definitions["ReadyChecks"]["required"] == ["postgresql"]
+    assert definitions["ReadyChecks"]["required"] == ["postgresql", "redis", "s3"]
     assert set(definitions["ErrorResponse"]["required"]) == {
         "code",
         "message",
@@ -54,8 +54,10 @@ def test_serialized_output_fields_and_headers_are_documented():
             assert response["headers"]["Cache-Control"]["schema"]["const"] == "no-store"
 
 
-def test_export_matches_the_served_schema(tmp_path):
+def test_export_matches_the_served_schema(tmp_path, probe_credentials):
     (tmp_path / "runtime-password").write_text("x" * 43, encoding="utf-8")
-    app = create_app(ExportSettings(environment="test", db_secret_dir=tmp_path))
+    app = create_app(
+        ExportSettings(environment="test", db_secret_dir=tmp_path, **probe_credentials)
+    )
     with TestClient(app) as client:
         assert client.get("/api/v1/openapi.json").json() == json.loads(export_schema())

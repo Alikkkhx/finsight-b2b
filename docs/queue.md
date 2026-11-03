@@ -1,5 +1,7 @@
 **Системная очередь — шаг 0.7**
 
+**Общий startup 0.9:** [run](run.md). Перед раздельными командами ниже выполнить init_local.py, чтобы существовали все credential files. Worker теперь получает runtime DB/S3 mounts и private networks из общего Compose, только один набор backend dependencies; business tasks ещё не реализованы. Migrate/S3/DB dependencies стартуют вместе с worker, API/web для отдельной queue probe по-прежнему не нужны.
+
 Техническая интеграция Redis/Celery: одна задача проверяет реальный путь producer → Redis → Linux worker → result backend. Она не импортирует данные, не выполняет банковские расчёты и не создаёт долговечные business jobs. Решение: [ADR-0013](decisions/0013-system-queue.md), фактический статус: [step-0.7](validation/step-0.7.md).
 
 **Подготовка и запуск.** Из корня checkout с инструментами [development](development.md):

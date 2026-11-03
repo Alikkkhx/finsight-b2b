@@ -17,9 +17,11 @@ SENTINEL = "private-value-must-never-appear"
 
 
 @pytest.fixture
-def settings(tmp_path):
+def settings(tmp_path, probe_credentials):
     (tmp_path / "runtime-password").write_text("x" * 43, encoding="utf-8")
-    return Settings(environment="test", db_secret_dir=tmp_path)
+    return Settings(
+        environment="test", runtime_profile="host", db_secret_dir=tmp_path, **probe_credentials
+    )
 
 
 @pytest.fixture
@@ -71,12 +73,33 @@ def test_liveness_is_independent_of_database(settings):
     UUID(response.headers["x-request-id"])
 
 
-def test_unavailable_dependency_is_503(settings):
+def test_unavailable_dependency_is_503(settings, monkeypatch):
+    # Unit HTTP contract, not a fake production readiness path; full stack is tested in Compose.
+    monkeypatch.setattr("app.health.redis_ready", lambda client: False)
+    monkeypatch.setattr("app.health.storage_ready", lambda store: False)
     app = create_app(settings.model_copy(update={"db_port": 1}))
     with TestClient(app) as client:
         response = client.get("/health/ready")
     assert_error(response, 503, "DEPENDENCY_UNAVAILABLE")
-    assert response.json()["details"] == ["postgresql_unavailable"]
+    assert response.json()["details"] == [
+        "postgresql_unavailable",
+        "redis_unavailable",
+        "s3_unavailable",
+    ]
+
+
+def test_readiness_reports_only_failed_dependencies(settings, monkeypatch):
+    monkeypatch.setattr("app.health.postgresql_ready", lambda engine: True)
+    monkeypatch.setattr("app.health.redis_ready", lambda client: False)
+    monkeypatch.setattr("app.health.storage_ready", lambda store: True)
+    with TestClient(create_app(settings)) as client:
+        response = client.get("/health/ready")
+    assert_error(response, 503, "DEPENDENCY_UNAVAILABLE")
+    assert response.json()["details"] == ["redis_unavailable"]
+
+
+def test_wildcard_bind_requires_explicit_compose_profile():
+    assert Settings(runtime_profile="compose", api_host="0.0.0.0").api_host == "0.0.0.0"
 
 
 @pytest.mark.parametrize(
@@ -160,7 +183,7 @@ def test_unstructured_library_event_is_ignored():
 )
 def test_invalid_or_unsupported_configuration_is_rejected(changes):
     with pytest.raises(ValidationError):
-        Settings(**changes)
+        Settings(runtime_profile="host", **changes)
 
 
 def test_invalid_environment_input_is_not_echoed(monkeypatch):

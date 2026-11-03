@@ -1,6 +1,6 @@
 **PostgreSQL и Alembic — шаг 0.3**
 
-Локальное окружение предназначено для разработки на синтетических данных. Рабочая схема пуста; Alembic graph пока не содержит revisions. API и tenant-owned таблицы появятся в следующих шагах. Текущий результат и ограничения: [step-0.3](validation/step-0.3.md).
+Локальное окружение предназначено только для synthetic development. Предметная схема пуста, Alembic graph пока без revisions; API существует как foundation. В 0.9 общий startup/CI и отдельный migrate service описаны в [run](run.md). Исторические проверки DB foundation: [step-0.3](validation/step-0.3.md).
 
 Версии: PostgreSQL **18.6**, официальный Debian bookworm image с закреплённым OCI index digest `sha256:5c4783a8cc3f0074912164f94dfa1be4e043438f0f707cf968d7af9a0d31a2c8`; SQLAlchemy **2.1.6**, psycopg/binary **3.3.6**, Alembic **1.20.1**, Pytest **9.2.0**. Python-зависимости находятся в manifests и корневом uv.lock. [PostgreSQL image](https://hub.docker.com/_/postgres), [Alembic tutorial](https://alembic.sqlalchemy.org/en/latest/tutorial.html).
 
@@ -51,7 +51,7 @@ wsl -d Shannon --cd $repositoryInWsl -- docker compose -f docker-compose.yml -f 
 
 При занятом порте задайте `FINSIGHT_DB_PORT` в окружении текущей shell: PowerShell `$env:FINSIGHT_DB_PORT = '55433'`, POSIX `export FINSIGHT_DB_PORT=55433`. Одно значение должно быть у Compose и host-side Python. Остальные опции: FINSIGHT_DB_HOST/NAME/SECRET_DIR, перечислены в .env.example. Host-side Python читает environment и password files; `.env` автоматически им не загружается. Compose читает .env по своим стандартным правилам.
 
-**Пароли и данные.** `init_local_db.py` создаёт три независимых случайных password files в `.local/db`, не выводит и не заменяет существующие. Каталог исключён из Git. Compose передаёт файлы как local secrets; значения не хранятся в YAML, URL/config, command-line arguments или .env.example. Local Compose secrets — bind mounts файлов, не управляемый encrypted secrets vault. На Windows используйте закрытый пользовательский каталог и его ACL; POSIX файлы создаются с 0600. Это synthetic dev profile; TLS/secret management банковского контура вводятся отдельно.
+**Пароли и данные.** init_local_db.py создаёт отсутствующие значения, не выводит и не ротирует существующие. Private directory 0700 / Windows owner ACL; файлы 0444 внутри него позволяют читать отдельные read-only bind mounts nonroot процессам. API/worker получают только runtime-password, migrate — только migrator-password; каталог с bootstrap credentials целиком не монтируется. Изменение прав старых files не меняет их содержимое. CRLF нормализуется при чтении; PG health выполняет настоящий authenticated TCP SELECT. Local file secrets не заменяют банковский vault/TLS, значения не хранятся в YAML/URL/CLI/.env.
 
 Данные хранятся в named volume, смонтированном в `/var/lib/postgresql` согласно формату official image 18. Скрипт init запускается **только для нового PGDATA**. Изменение password files или init SQL не меняет уже созданный кластер: ротация требует согласованных ALTER ROLE и обновления соответствующих файлов. Не удаляйте volume ради обычного обновления конфигурации и не заменяйте пароли при каждом старте.
 

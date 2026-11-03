@@ -15,7 +15,7 @@ import boto3
 from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 
-from app.storage.config import credentials, storage_settings
+from app.storage.config import StorageSettings, credentials, storage_settings
 
 CHUNK = 64 * 1024
 CONTENT_TYPES = frozenset(
@@ -96,8 +96,8 @@ def translated(error: ClientError) -> StorageError:
 
 
 class S3ObjectStore:
-    def __init__(self):
-        self.settings = storage_settings()
+    def __init__(self, settings: StorageSettings | None = None):
+        self.settings = settings if settings is not None else storage_settings()
         secret = credentials(self.settings)
         # Explicit credentials avoid environment/EC2 credential discovery.
         session = boto3.Session(

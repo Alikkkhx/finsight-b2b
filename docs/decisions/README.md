@@ -18,5 +18,6 @@ ADR-0001…0007 приняты в шаге 0.1 как рабочая база с
 | [0012](0012-web-shell.md) | Next.js Server Components, local health integration и UI состояния |
 | [0013](0013-system-queue.md) | Redis/Celery, Linux shared-backend worker и техническая probe |
 | [0014](0014-private-object-storage.md) | Private S3 adapter, SeaweedFS и TCP boundary для служебных ports |
+| [0015](0015-compose-ci-readiness.md) | Общий Compose, тройной readiness, readonly CI и реальные failure/recovery checks |
 
 Нормативные детали: [ТЗ](../TECHNICAL_SPEC.md). Применимость решений и проверки: [requirements](../requirements.md). Шаги реализации: [PLAN](../PLAN.md).

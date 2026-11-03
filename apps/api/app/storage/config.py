@@ -4,25 +4,12 @@ import json
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Literal
 
-from pydantic import Field, ValidationError
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import ValidationError
 
-from app.core.config import ConfigurationError
+from app.core.config import ConfigurationError, StorageSettings
 
 ROOT = Path(__file__).resolve().parents[4]
-
-
-class StorageSettings(BaseSettings):
-    model_config = SettingsConfigDict(
-        env_prefix="FINSIGHT_", frozen=True, hide_input_in_errors=True
-    )
-    environment: Literal["development", "test"] = "development"
-    s3_endpoint: Literal["http://seaweedfs:8333"] = "http://seaweedfs:8333"
-    s3_bucket: Literal["finsight-private"] = "finsight-private"
-    s3_secret_file: Path = Field(default=Path(".local/storage/credentials.json"), repr=False)
-    s3_max_object_bytes: int = Field(default=25 * 1024 * 1024, ge=1, le=25 * 1024 * 1024)
 
 
 def storage_settings() -> StorageSettings:

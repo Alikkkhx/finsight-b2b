@@ -1,6 +1,6 @@
 **Локальная разработка**
 
-Можно воспроизвести установку инструментов, FastAPI/Next.js shell, contracts pipeline, Redis/Celery и private S3 foundation. PostgreSQL описан в [database](database.md), API — в [runtime](api/runtime.md), клиент — в [contracts](api/contracts.md), web — в [web](web.md), очередь — в [queue](queue.md), файлы — в [storage](storage.md), результаты — в [step-0.8](validation/step-0.8.md). Бизнес-функции ещё не реализованы. Границы работ: [PLAN](PLAN.md); проверка исходного workspace: [step-0.2](validation/step-0.2.md).
+Текущий полный local workflow описан в [run](run.md): общий Compose, fresh startup, CI и controlled failures. Отдельные компоненты: [database](database.md), [API](api/runtime.md), [contracts](api/contracts.md), [web](web.md), [queue](queue.md), [storage](storage.md). Фактический статус: [step-0.9](validation/step-0.9.md). Бизнес-модули ещё не реализованы; порядок — [PLAN](PLAN.md).
 
 | Инструмент | Версия | Фиксация |
 |---|---|---|
@@ -34,6 +34,8 @@ git diff --check
 
 На Windows при несовпадении версий проверьте `Get-Command node,pnpm,uv` и фактический вывод `pnpm check:toolchain`. Wrapper pnpm может запускать собственный Node; одного изменения PATH для команды `node` тогда недостаточно. В проверке 0.2 инструменты выбраны локально, без замены системных установок.
 
+**Общий runtime 0.9.** `pnpm stack:up/check/verify/stop` вызывают контролируемые local scripts; для WSL — параметры --project/--wsl по run. `pnpm check:ci` запускает pinned actionlint. API resources из lifespan проверяют три сервиса, settings централизованы, HTTP schema/client обновляются вместе. Web image: Node 24.22.2-bookworm-slim по digest, Next standalone. CI actions закреплены full SHA; Trivy 0.76.1, actionlint 1.7.12, pip-audit 2.10.1.
+
 **Зависимости и границы.** `pnpm-workspace.yaml` включает `apps/web` и `packages/contracts`; все JS packages private. Корневой uv workspace включает `apps/api`; root/API имеют `package=false`, пока отсутствует устанавливаемый Python-пакет. Один lockfile на экосистему хранится в корне. API и worker используют общие backend-зависимости. Worker image содержит тот же app code; отдельный checks target добавляет dev deps для проверок в Linux, runtime остаётся без них.
 
 В lockfiles находятся database и API зависимости: SQLAlchemy 2.1.6, psycopg/binary 3.3.6, Alembic 1.20.1, FastAPI 0.162.0, Pydantic 2.14.2, pydantic-settings 2.16.2, Uvicorn 0.54.0, Pytest 9.2.0 и HTTPX2 2.16.0. PostgreSQL image закреплён отдельно в Compose. TypeScript проверяет скрипт версии Node/pnpm; Ruff — Python-код. Версии реализованных web/queue/storage компонентов перечислены ниже; предметные UI и AI libraries добавляются вместе с их реализацией.
@@ -62,7 +64,7 @@ Lifecycle scripts зависимостей pnpm выключены через `i
 | `pnpm check` | Все перечисленные проверки последовательно; ошибка останавливает выполнение |
 | `pnpm check:db` | Отдельный обязательный набор 0.3 на выделенной реальной PostgreSQL; нет skip при недоступной БД |
 | `pnpm check:api` | API/config/errors/lifespan через TestClient без обязательной работающей БД |
-| `pnpm check:api-db` | API readiness на настоящей PostgreSQL и runtime role |
+| `pnpm check:api-db` | Узкий PostgreSQL probe на настоящей БД/runtime role; full readiness — stack checks |
 | `pnpm check:queue` | Offline queue config/security/polling tests с временными credentials |
 | `pnpm check:queue-live` | Docker profile checks: реальный Linux Redis/worker, AUTH/ACL/limits/result TTL; подготовка по queue |
 | `pnpm check:storage` | Offline config/keys/limits/integrity/error mapping и initializer drift |
@@ -74,9 +76,9 @@ Lifecycle scripts зависимостей pnpm выключены через `i
 | `pnpm start:web` | Запуск production-compiled local web shell |
 | `pnpm check:web-e2e` | Playwright/axe на настоящих local API/DB; target/state по web instructions |
 
-Проверки общего tooling и web build не требуют запущенной БД; DB/API/browser/queue integration запускается явно по соответствующим инструкциям. Основной backend набор: `uv run --locked pytest -q -W error` (требует PostgreSQL); live queue suite дополнительно запускается в Linux контейнере. Нестандартное имя integration/redis_queue.py исключает случайный запуск сетевого набора на Windows; явный suite не делает skip при отсутствии зависимостей. Реализован только status UI, tenant/domain isolation и остальные экраны остаются будущей работой. Финальный Shannon scan относится к завершению продукта с согласованным web target; текущая foundation не объявляется готовым банковским продуктом.
+Общий tooling check не требует сети сервисов. Полная приёмка foundation — stack.py check и verify_stack.py на настоящих private Docker services по [run](run.md). Основной backend Pytest можно запускать на host только с доступной dev/test DB и соответствующим override; queue/storage/HTTP integration выполняется отдельно в Linux. Mocks из unit cases не заменяют эти live suites. Финальный Shannon scan полного продукта относится к Phase 7, текущий статус UI не является готовым банковским продуктом.
 
-Storage versions 0.8: boto3/botocore 1.43.123, SeaweedFS 4.51, HAProxy 3.2.26-alpine с image digests. SDK требует python-dateutil <3: shared lock выбрал 2.9.0.post0 вместо прежнего 4.0.0, с six 1.17.0; также jmespath 1.1.0, s3transfer 0.19.3 и urllib3 2.8.0. Поэтому regression проверяются API/DB/queue/storage, а не только новый adapter. JS dependencies не менялись. S3 host port не публикуется; explicit Linux suite и CLI выполняются в private network, credentials не пересылаются из browser.
+Storage versions 0.8: boto3/botocore 1.43.123, SeaweedFS 4.52, HAProxy 3.2.26-alpine с image digests. SDK требует python-dateutil <3: shared lock выбрал 2.9.0.post0 вместо прежнего 4.0.0, с six 1.17.0; также jmespath 1.1.0, s3transfer 0.19.3 и urllib3 2.8.0. Поэтому regression проверяются API/DB/queue/storage, а не только новый adapter. JS dependencies не менялись. S3 host port не публикуется; explicit Linux suite и CLI выполняются в private network, credentials не пересылаются из browser.
 
 Queue versions 0.7: Celery 5.6.3, Kombu 5.6.2, redis-py 6.4.0; Redis server 8.10.3 и Python/uv builder images закреплены digest. Lockfile не содержит экспериментального Kombu 5.7.0rc1, выбран stable-compatible client. В 0.7 изменились транзитивные зависимости, включая tzdata 2026.4 после resolver; backend regressions и runtime проверяются с итоговым lockfile.
 

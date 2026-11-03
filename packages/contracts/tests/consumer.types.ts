@@ -13,7 +13,9 @@ async function checkConsumer() {
   const ready = await client.GET("/health/ready");
   if (ready.data) {
     const state: "up" = ready.data.checks.postgresql;
-    void state;
+    const queue: "up" = ready.data.checks.redis;
+    const storage: "up" = ready.data.checks.s3;
+    void [state, queue, storage];
   }
   if (ready.error) {
     const error: ApiError = ready.error;

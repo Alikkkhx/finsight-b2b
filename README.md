@@ -6,7 +6,7 @@ FinSight AI — рабочий инструмент сотрудника бан�
 
 Главный результат — воспроизводимое расследование, которое сотрудник может проверить и использовать при обсуждении дальнейших действий. Dashboard, AI-интерфейс и отчёты предоставляют разные способы работы с этим результатом.
 
-**Статус проекта: private S3 foundation, шаг 0.8.** Созданы workspaces, PostgreSQL/Alembic, FastAPI/OpenAPI client, Next.js status shell, Redis/Linux worker и приватный S3 adapter с SeaweedFS. Актуальный статус приёмки: [журнал 0.8](docs/validation/step-0.8.md). Авторизация, банковская аналитика и CI ещё не реализованы. Описанные ниже возможности продукта — требования и план реализации. Репозиторий: `Alikkkhx/finsight-b2b`.
+**Статус проекта: общий фундамент Phase 0, шаг 0.9.** Созданы workspaces, PostgreSQL/Alembic, FastAPI/generated client, Next.js status shell, Redis/Linux worker, private S3 и общий Compose/CI. Фактическая приёмка: [журнал 0.9](docs/validation/step-0.9.md). Авторизация, банковская аналитика и domain tables ещё не реализованы. Описанные ниже бизнес-возможности — требования следующих фаз. Репозиторий: `Alikkkhx/finsight-b2b`.
 
 Документация: [ТЗ v1.2](docs/TECHNICAL_SPEC.md) · [правила AGENTS](AGENTS.md) · [архитектура](docs/architecture/overview.md) · [ADR](docs/decisions/README.md) · [план шагов](docs/PLAN.md) · [трассировка требований](docs/requirements.md) · [проверки](docs/validation/README.md).
 
@@ -18,11 +18,13 @@ API: FastAPI **0.162.0**, Pydantic **2.14.2**, pydantic-settings **2.16.2**, Uvi
 
 Контракты: openapi-typescript **7.13.0**, openapi-fetch **0.17.0**, Redocly **1.34.22**; локальный TypeScript **5.9.3** для peer-compatible tooling, root consumer проверяется **6.0.3**. `pnpm contracts:generate` обновляет OpenAPI/типы, `pnpm check:contracts` проверяет актуальность, build и consumer. DB/server/credentials для генерации не нужны. Инструкции и dependency fixes: [contracts](docs/api/contracts.md).
 
-Web: Next.js **16.4.3**, React/React DOM **19.3.1**, Tailwind **4.3.3**, Lucide **1.66.0**, IBM Plex Sans Variable **5.3.0** с локальной кириллицей; Playwright **1.64.1** и axe **4.14.0**. Команды: `pnpm dev:web`, `pnpm check:web`, `pnpm build:web`, `pnpm start:web`. Экран показывает подтверждённый статус API/БД и ошибки, поддерживает ручную повторную проверку. Адрес API остаётся server-only. Запуск и browser checks: [web](docs/web.md).
+Web: Next.js **16.4.3**, React/React DOM **19.3.1**, Tailwind **4.3.3**, Lucide **1.66.0**, IBM Plex Sans Variable **5.3.0** с локальной кириллицей; Playwright **1.64.1** и axe **4.14.0**. Команды: `pnpm dev:web`, `pnpm check:web`, `pnpm build:web`, `pnpm start:web`. Экран показывает подтверждённый статус API, БД, очереди и файлового хранилища, поддерживает ручную повторную проверку. Адрес API остаётся server-only. Запуск и browser checks: [web](docs/web.md).
 
 Очередь: Redis server **8.10.3**, Celery **5.6.3**, Kombu **5.6.2**, redis-py **6.4.0**. Worker работает в Linux-контейнере с Python 3.14.10 и тем же backend-кодом; файлы секретов вне Git, Redis ACL и JSON-only transport, bounded tasks и result TTL. Настройка и реальные проверки: [queue](docs/queue.md). Durable business jobs/outbox остаются Phase 2.
 
-Файлы: SeaweedFS **4.51**, boto3/botocore **1.43.123**, private bucket и bounded streaming adapter с SHA-256/conditional Put. HAProxy **3.2.26-alpine** пересылает только S3 TCP; служебные SeaweedFS interfaces остаются на loopback. Images закреплены digest, host ports отсутствуют. Настройка, проверки и ограничения: [storage](docs/storage.md). Business uploads/downloads и проверка ownership по БД появятся в своих фазах.
+Файлы: SeaweedFS **4.52**, boto3/botocore **1.43.123**, private bucket и bounded streaming adapter с SHA-256/conditional Put. HAProxy **3.2.26-alpine** пересылает только S3 TCP; служебные SeaweedFS interfaces остаются на loopback. Images закреплены digest, host ports отсутствуют. Настройка, проверки и ограничения: [storage](docs/storage.md). Business uploads/downloads и проверка ownership по БД появятся в своих фазах.
+
+**Общий запуск.** `uv run --locked python scripts/stack.py up` создаёт отсутствующие secrets и поднимает весь foundation; интерфейс — http://127.0.0.1:3000. Публикуется только web loopback port, API/DB/Redis/S3 остаются внутренними. Полные команды, Windows/WSL, tests, failure/recovery и CI: [run](docs/run.md). Ready проверяет PostgreSQL/Redis/S3; worker проверяет реальную очередь отдельно.
 
 **Первый результат продукта.** Пользователь спрашивает:
 
@@ -156,7 +158,7 @@ Frontend отображает результаты backend и не дублир�
 
 Модуль владеет своими API, schemas, services, repositories и предметными тестами. Общие `core`, `db` и `workers` предоставляют техническую инфраструктуру. Каталог `analytics` содержит чистые математические примитивы, а не вторую независимую реализацию KPI.
 
-**Структура репозитория.** Следующее дерево описывает целевую структуру. После 0.8 существуют документы, workspaces/lockfiles, web/API shell, core/db/workers/storage, Alembic harness, API/DB/queue/storage/contract/browser tests, generated client, backend Dockerfile и Compose PostgreSQL/Redis/worker/private S3. Проверочные containers включаются только profile checks. Доменные модули, генератор данных и CI появятся в последующих отдельных шагах.
+**Структура репозитория.** Дерево ниже описывает целевую структуру. После 0.9 реализованы workspaces, web/API/core/db/workers/storage, Alembic harness, generated contracts, unit/live/browser tests, backend/web Dockerfiles, общий Compose и GitHub Actions. В runtime — web/API/worker/migrate/PostgreSQL/Redis/SeaweedFS node; profile checks запускается отдельно. Доменные модули и synthetic business generator относятся к следующим фазам.
 
 ```text
 finsight-b2b/
@@ -438,7 +440,7 @@ Customer report дополнительно указывает определен
 
 Профиль нагрузки, cold/warm cache, версии и реальные ресурсы фиксируются в benchmark report. Для демо целевые backup RPO — 24 часа, RTO — 4 часа; подтверждение требует restore drill. Банковский SLA в демо не обещается.
 
-**План разработки.** Документы/tooling/database/API/contracts/web/queue 0.1–0.7 сохранены, в 0.8 добавлен private S3 adapter; бизнес-функции ещё не реализованы. Готовность каждого шага определяется фактическими проверками в его журнале. Фаза — группа небольших шагов, а не задача на одну генерацию. После реализации, проверок, исправлений и отчёта текущего шага агент останавливается и ждёт подтверждения владельца. Детальное разбиение Phase 0: [PLAN](docs/PLAN.md).
+**План разработки.** Шаги 0.1–0.9 создали технический фундамент; готовность определяется [журналом](docs/validation/README.md), включая проверку чистого запуска и CI. Бизнес-функции ещё не реализованы. Фаза — группа небольших шагов, а не задача на одну генерацию. После каждого шага: проверки, исправления, commit и отчёт, затем остановка до указания владельца. Подробности: [PLAN](docs/PLAN.md).
 
 | Фаза | Результат |
 |---|---|
@@ -467,7 +469,7 @@ Phase 0 ограничивается фундаментом: без предме
 
 Исправления и необходимые повторные проверки внутри уже начатого шага выполняются до его завершения без отдельных запросов на каждый баг. Если обязательная проверка недоступна из-за окружения или есть неустранённый блокирующий дефект, шаг не объявляется принятым. Причина, влияние и способ устранения записываются; новая функциональность поверх незакрытого шага не начинается. Неизвестные дефекты нельзя объявлять отсутствующими только на основании зелёных тестов.
 
-Шаги **0.1–0.3** создали документы, workspaces и PostgreSQL/Alembic; **0.4–0.7** добавили API/contracts/web/queue, **0.8** — private S3. Проверки: [0.1](docs/validation/step-0.1.md), [0.2](docs/validation/step-0.2.md), [0.3](docs/validation/step-0.3.md), [0.4](docs/validation/step-0.4.md), [0.5](docs/validation/step-0.5.md), [0.6](docs/validation/step-0.6.md), [0.7](docs/validation/step-0.7.md), [0.8](docs/validation/step-0.8.md). Следующий **0.9** — общий Compose/CI/чистый запуск — описан в [плане](docs/PLAN.md), но не начат и требует отдельного указания владельца.
+Шаги **0.1–0.3** создали документы/workspaces/PostgreSQL, **0.4–0.8** — API/contracts/web/queue/S3, **0.9** — общий запуск и CI. История и результаты: [validation](docs/validation/README.md), текущая приёмка: [0.9](docs/validation/step-0.9.md). Следующая **Phase 1 — Identity и доступы** требует отдельного разбиения и нового указания владельца; она не начата.
 
 **Тестирование и критерии готовности.**
 
@@ -539,4 +541,4 @@ pnpm check
 9. Исправлять выявленные дефекты текущего шага и выполнять необходимые повторные проверки до завершения. Не обходить failing checks и не переходить дальше при блокирующей ошибке.
 10. Сохранять документацию, независимые контрольные расчёты и воспроизводимые результаты по шагам, чтобы реализацию можно было проверить и объяснить, в том числе на дипломной защите.
 
-Ближайшая будущая задача — **шаг 0.9 внутри Phase 0**, только после отдельного указания владельца и завершения обязательных проверок 0.8. Текущая задача заканчивается на 0.8; реализация следующего шага автоматически не запускается.
+Ближайшая будущая задача — разбиение **Phase 1: Identity, организации/филиалы, сессии, роли, scope и audit** на небольшие шаги после отдельного указания владельца. Текущая задача заканчивается на 0.9; следующая фаза автоматически не запускается.

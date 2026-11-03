@@ -1,5 +1,7 @@
 **Web shell — шаг 0.6**
 
+**Общий запуск 0.9:** [run](run.md), [ADR-0015](decisions/0015-compose-ci-readiness.md), [приёмка](validation/step-0.9.md). Предпочтительный запуск — stack.py up, затем http://127.0.0.1:3000. Четыре строки показывают API, DB, очередь и файлы отдельно. Команды host debug ниже относятся к раздельным процессам; только PostgreSQL уже недостаточно для ready. Для полной браузерной приёмки использовать verify_stack.py --browser на общем stack.
+
 Работает стартовая страница состояния системы: SSR из настоящего FastAPI health API, ручное обновление, загрузка, безопасный error boundary и 404. Финансовые dashboard/AI/auth пока не реализованы. Архитектура: [ADR-0012](decisions/0012-web-shell.md), контракт: [API contracts](api/contracts.md), проверки: [step-0.6](validation/step-0.6.md).
 
 **Запуск.** Установить закреплённые инструменты по [development](development.md), выполнить pnpm install --frozen-lockfile и uv sync --locked --all-packages. Запустить свою dev/test PostgreSQL по [database](database.md). В отдельной shell из корня:

@@ -1,6 +1,6 @@
 **Архитектура FinSight AI**
 
-Обновлено: 02.11.2026. Статус: принятая рабочая архитектура демо; созданы workspaces, database/API/contracts/web/queue и private S3 foundation 0.8. Бизнес-модули пока не реализованы. Фактический статус проверок: [0.8](../validation/step-0.8.md). Требования: [ТЗ v1.2](../TECHNICAL_SPEC.md). Обоснования: [ADR](../decisions/README.md).
+Обновлено: 02.11.2026. Статус: рабочая архитектура synthetic demo, реализован технический фундамент 0.9 с общим Compose/CI. Бизнес-модули пока не реализованы. Фактическая приёмка: [0.9](../validation/step-0.9.md). Требования: [ТЗ v1.2](../TECHNICAL_SPEC.md), решения: [ADR](../decisions/README.md), запуск: [run](../run.md).
 
 Два пользовательских результата: расследовать невыполнение плана выдач и объяснить наблюдаемое изменение числа/доли клиентов с DPD30+. Оба должны воспроизводиться из сохранённых версий без LLM. Сотрудник видит расчёты, источники и границы выводов; система не принимает кредитные решения.
 
@@ -62,7 +62,7 @@ Run для нескольких филиалов хранит явный manifes
 
 Текущий storage объём — [private S3 adapter](../storage.md) без business upload/download API. SeaweedFS mini listeners на loopback; отдельный HAProxy TCP boundary открывает только S3 для internal storage network, без host ports. SDK использует typed keys, bounded staging и checksum/conditional write. Namespace не заменяет permissions и ownership по БД, которые вводятся в предметных фазах. [ADR-0014](../decisions/0014-private-object-storage.md).
 
-Текущий реализованный объём очереди — [technical probe](../queue.md), не будущий business ledger выше. Linux worker использует общий backend image; private Redis ACL, file credential provider, JSON allowlist и bounded task/result settings. Worker health проверяет реальный round-trip, отдельный checks profile проверяет Linux integration. HTTP readiness пока PostgreSQL-only; общий набор обязательных capabilities вводится в 0.9. [ADR-0013](../decisions/0013-system-queue.md).
+Текущий реализованный объём очереди — [technical probe](../queue.md), не будущий business ledger выше. Linux worker использует общий backend image; private Redis ACL, file credential provider, JSON allowlist и bounded task/result settings. Worker health проверяет реальный round-trip, отдельный checks profile проверяет Linux integration. В 0.9 HTTP readiness проверяет PostgreSQL/Redis/S3; [ADR-0015](../decisions/0015-compose-ci-readiness.md) фиксирует network/mount/CI policy. [ADR-0013](../decisions/0013-system-queue.md).
 
 **Развёртывание демо.** Next.js, API и worker плюс PostgreSQL, Redis, SeaweedFS в Compose. Один origin для web/API; инфраструктурные endpoints не публикуются наружу по умолчанию. Runtime/tooling версии закреплены в 0.2, остальные зависимости и image versions проверяются вместе с вводом соответствующих компонентов. Для synthetic local HTTP допустимо явное development исключение; pilot profile потребует TLS, encryption, approved data perimeter и операционные проверки.
 

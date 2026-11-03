@@ -68,6 +68,16 @@ export interface components {
              * @constant
              */
             postgresql: "up";
+            /**
+             * Redis
+             * @constant
+             */
+            redis: "up";
+            /**
+             * S3
+             * @constant
+             */
+            s3: "up";
         };
         /** ReadyResponse */
         ReadyResponse: {

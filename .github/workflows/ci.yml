@@ -1,0 +1,72 @@
+name: Phase 0 verification
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phase-0-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      PYTHONUTF8: "1"
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: "0.13.6"
+          python-version: "3.14.10"
+          enable-cache: false
+      - name: Locked toolchain and dependencies
+        run: |
+          npm install --global --ignore-scripts pnpm@11.28.10
+          pnpm install --frozen-lockfile
+          uv sync --locked --all-packages
+      - name: Workflow lint, code, types, contracts and unit checks
+        run: |
+          uv run --locked python scripts/lint_workflow.py
+          pnpm check
+          git diff --exit-code
+      - name: Start fresh private stack
+        run: uv run --locked python scripts/stack.py up --project finsight-ci
+      - name: Real PostgreSQL, Redis, S3 and HTTP suites
+        run: uv run --locked python scripts/stack.py check --project finsight-ci
+      - name: Install pinned Playwright browser
+        run: pnpm --filter @finsight/web exec playwright install --with-deps chromium
+      - name: Real browser, dependency failures, recovery and isolation
+        run: uv run --locked python scripts/verify_stack.py --project finsight-ci --browser
+      - name: Dependency advisories
+        run: |
+          pnpm audit
+          uv export --locked --all-packages --no-dev --no-hashes --output-file .local/requirements-audit.txt
+          uvx pip-audit==2.10.1 --disable-pip --no-deps -r .local/requirements-audit.txt
+      - name: Image inventory and fixable HIGH/CRITICAL gate
+        run: uv run --locked python scripts/scan_images.py --project finsight-ci
+      - name: Sanitized validation reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: phase-0-validation
+          path: .local/validation/*.json
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Stop owned services and retain data volumes
+        if: always()
+        run: uv run --locked python scripts/stack.py stop --project finsight-ci
