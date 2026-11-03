@@ -4,6 +4,7 @@ import argparse
 import json
 import re
 import subprocess
+import sys
 
 from stack import ROOT, Stack
 
@@ -87,6 +88,22 @@ def main():
             if scan.returncode:
                 # Scanner sees public image archives only; keep diagnostics local.
                 (directory / "scan-error.log").write_text(scan.stderr, encoding="utf-8")
+                # This container receives no application secrets, Docker socket or auth config.
+                # Retain bounded diagnostics in CI, rather than losing them with its runner.
+                diagnostic = scan.stderr.strip()[-8000:]
+                audit.write_text(
+                    json.dumps(
+                        {
+                            "complete": False,
+                            "gate_passed": False,
+                            "failed_image": image,
+                            "scanner_diagnostic": diagnostic,
+                        },
+                        indent=2,
+                    )
+                    + "\n"
+                )
+                print(diagnostic, file=sys.stderr)
                 raise RuntimeError("Image scanner failed; see .local/security/scan-error.log")
             raw_report = scan.stdout
             output.write_text(raw_report, encoding="utf-8")

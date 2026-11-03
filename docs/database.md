@@ -2,7 +2,7 @@
 
 Локальное окружение предназначено только для synthetic development. Предметная схема пуста, Alembic graph пока без revisions; API существует как foundation. В 0.9 общий startup/CI и отдельный migrate service описаны в [run](run.md). Исторические проверки DB foundation: [step-0.3](validation/step-0.3.md).
 
-Версии: PostgreSQL **18.6**, официальный Debian bookworm image с закреплённым OCI index digest `sha256:5c4783a8cc3f0074912164f94dfa1be4e043438f0f707cf968d7af9a0d31a2c8`; SQLAlchemy **2.1.6**, psycopg/binary **3.3.6**, Alembic **1.20.1**, Pytest **9.2.0**. Python-зависимости находятся в manifests и корневом uv.lock. [PostgreSQL image](https://hub.docker.com/_/postgres), [Alembic tutorial](https://alembic.sqlalchemy.org/en/latest/tutorial.html).
+Версии: PostgreSQL **18.6**, базовый official Debian bookworm OCI digest `sha256:5c4783a8cc3f0074912164f94dfa1be4e043438f0f707cf968d7af9a0d31a2c8`; SQLAlchemy **2.1.6**, psycopg/binary **3.3.6**, Alembic **1.20.1**, Pytest **9.2.0**. В 0.9 производный image заменяет только gosu 1.20, пересобранный Go 1.27.3; server, entrypoint и PGDATA не меняются. Обоснование: [ADR-0015](decisions/0015-compose-ci-readiness.md). Python-зависимости находятся в manifests и корневом uv.lock. [PostgreSQL image](https://hub.docker.com/_/postgres), [Alembic tutorial](https://alembic.sqlalchemy.org/en/latest/tutorial.html).
 
 **Роли и схемы.**
 
@@ -34,7 +34,7 @@ pnpm check:db
 pnpm check
 ```
 
-Это публикует только `127.0.0.1:55432`; другого внешнего bind нет. Можно сразу запустить с обоими файлами, без предварительного base-only запуска. `pg_isready` — технический health signal; настоящая парольная аутентификация и полномочия проверяются подключениями тестов.
+Это публикует только `127.0.0.1:55432`; другого внешнего bind нет. Можно сразу запустить с обоими файлами, без предварительного base-only запуска. В 0.9 container health выполняет authenticated TCP SELECT; полный набор полномочий отдельно проверяется подключениями тестов.
 
 В override добавлена отдельная обычная bridge network host_access: без неё Docker Engine в проверенном окружении не создавал port forwarding у сервиса только на internal network. Она создаётся только при явном подключении override; base профиль остаётся полностью внутренним. В host профиле появляется стандартная исходящая связность bridge, поэтому он предназначен только для local synthetic development. Публичный bind этим не включается.
 

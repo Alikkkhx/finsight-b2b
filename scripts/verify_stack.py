@@ -93,9 +93,9 @@ def main():
     parser.add_argument("--wsl")
     parser.add_argument("--browser", action="store_true")
     args = parser.parse_args()
-    stack = Stack(args.project, args.wsl)
     completed = []
     try:
+        stack = Stack(args.project, args.wsl)
         inspect(stack)
         http(stack, "up")
         if args.browser:

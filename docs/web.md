@@ -4,7 +4,7 @@
 
 Работает стартовая страница состояния системы: SSR из настоящего FastAPI health API, ручное обновление, загрузка, безопасный error boundary и 404. Финансовые dashboard/AI/auth пока не реализованы. Архитектура: [ADR-0012](decisions/0012-web-shell.md), контракт: [API contracts](api/contracts.md), проверки: [step-0.6](validation/step-0.6.md).
 
-**Запуск.** Установить закреплённые инструменты по [development](development.md), выполнить pnpm install --frozen-lockfile и uv sync --locked --all-packages. Запустить свою dev/test PostgreSQL по [database](database.md). В отдельной shell из корня:
+**Host debug.** Для полного подтверждённого статуса используйте Compose по run. Раздельные процессы ниже позволяют отлаживать web/live/errors; host API не имеет доступа к private S3 DNS и по умолчанию покажет 503 readiness. Подготовьте закреплённые инструменты, выполните pnpm install --frozen-lockfile, uv sync --locked --all-packages и `uv run --locked python scripts/init_local.py`. В отдельной shell из корня:
 
 ```text
 pnpm dev:api
