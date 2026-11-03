@@ -2,7 +2,7 @@
 
 Рабочая база: [ТЗ v1.2](TECHNICAL_SPEC.md), [AGENTS](../AGENTS.md), [ADR](decisions/README.md). Ни одна строка плана не является самостоятельным разрешением к реализации. Для каждого шага нужны цель, критерии готовности, фактические проверки, исправления, отдельный commit и отчёт; затем остановка до подтверждения владельца.
 
-**Текущая граница.** В 0.9 реализованы общий Compose, one-shot migrations, тройной readiness, CI и controlled HTTP/browser failure/recovery. Фактический статус: [step-0.9](validation/step-0.9.md), команды: [run](run.md). Продуктовые Identity/analytics/jobs/uploads ещё не реализованы. Phase 1 не начата и требует отдельного разбиения/указания владельца.
+**Текущая граница.** Техническая приёмка Phase 0 пройдена в 0.9: общий Compose, one-shot migrations, тройной readiness, полный CI и controlled HTTP/browser failure/recovery. Фактические свидетельства и ограничения: [step-0.9](validation/step-0.9.md), команды: [run](run.md). Продуктовые Identity/analytics/jobs/uploads ещё не реализованы. Phase 1 не начата и требует отдельного разбиения/указания владельца.
 
 | Шаг | Ограниченный результат | Приёмка своего объёма | Зависимость |
 |---|---|---|---|

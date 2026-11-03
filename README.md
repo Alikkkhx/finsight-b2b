@@ -6,7 +6,7 @@ FinSight AI — рабочий инструмент сотрудника бан�
 
 Главный результат — воспроизводимое расследование, которое сотрудник может проверить и использовать при обсуждении дальнейших действий. Dashboard, AI-интерфейс и отчёты предоставляют разные способы работы с этим результатом.
 
-**Статус проекта: общий фундамент Phase 0, шаг 0.9.** Созданы workspaces, PostgreSQL/Alembic, FastAPI/generated client, Next.js status shell, Redis/Linux worker, private S3 и общий Compose/CI. Фактическая приёмка: [журнал 0.9](docs/validation/step-0.9.md). Авторизация, банковская аналитика и domain tables ещё не реализованы. Описанные ниже бизнес-возможности — требования следующих фаз. Репозиторий: `Alikkkhx/finsight-b2b`.
+**Статус проекта: технический фундамент Phase 0 завершён, шаг 0.9.** Проверены workspaces, PostgreSQL/Alembic, FastAPI/generated client, Next.js status shell, Redis/Linux worker, private S3 и общий Compose/CI. Фактическая приёмка и ограничения image audit: [журнал 0.9](docs/validation/step-0.9.md). Авторизация, банковская аналитика и domain tables ещё не реализованы. Описанные ниже бизнес-возможности — требования следующих фаз. Репозиторий: `Alikkkhx/finsight-b2b`.
 
 Документация: [ТЗ v1.2](docs/TECHNICAL_SPEC.md) · [правила AGENTS](AGENTS.md) · [архитектура](docs/architecture/overview.md) · [ADR](docs/decisions/README.md) · [план шагов](docs/PLAN.md) · [трассировка требований](docs/requirements.md) · [проверки](docs/validation/README.md).
 
