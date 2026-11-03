@@ -23,4 +23,4 @@ def test_postgresql_probe_uses_runtime_role_and_preserves_schema(engines, probe_
     assert old_pool.checkedin() == 0
     assert app.state.health_engine.pool is not old_pool
     with engines["migrator"].connect() as connection:
-        assert connection.scalars(query).all() == before == ["branches", "organizations"]
+        assert connection.scalars(query).all() == before == ["branches", "organizations", "users"]

@@ -1,5 +1,7 @@
 **API workspace**
 
+В 1.2 добавлены users/revision 0002, bounded Argon2id/email primitives и безопасная проекция. [Identity](../../docs/identity.md), [приёмка 1.2](../../docs/validation/step-1.2.md). `pnpm check:accounts` — offline, `pnpm check:db` / container suite — real PostgreSQL. Login/сессии/публичные операции создания пользователей ещё не реализованы; OpenAPI не менялся.
+
 В 1.1 добавлены SQLAlchemy models organizations/branches, revision 0001 и tenant transaction/RLS. Реальные DB проверки: [identity](../../docs/identity.md), [step-1.1](../../docs/validation/step-1.1.md). Публичные organization/branch/auth endpoints пока отсутствуют; текущий OpenAPI не меняется.
 
 В 0.7 добавлен общий app/workers с Linux Celery runtime; код/API зависимости и uv.lock общие. Запуск очереди и checks profile: [queue](../../docs/queue.md), результаты: [step-0.7](../../docs/validation/step-0.7.md). Банковские async endpoints/jobs ещё не реализованы; нынешние HTTP health contracts не менялись.

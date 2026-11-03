@@ -1,5 +1,11 @@
 **История изменений**
 
+**04.11.2026 — шаг 1.2, учётные записи сотрудников**
+
+- Добавлены users/revision 0002, organization FK/composite identity, canonical email uniqueness, status/version/defaults, ENABLE/FORCE RLS и узкие grants.
+- Добавлены bounded Argon2id primitives с реальной криптографией, offline email normalization и safe UserSummary без credential. Две прямые зависимости закреплены вместе с uv.lock.
+- Расширены offline и real PostgreSQL checks, документация и [ADR-0017](docs/decisions/0017-user-accounts-passwords.md); результаты: [step-1.2](docs/validation/step-1.2.md). Login/RBAC и следующий шаг не вводились.
+
 **04.11.2026 — шаг 1.1, организации/филиалы и tenant RLS**
 
 - Добавлены SQLAlchemy-модели и migration 0001 для organizations/branches с constraints, tenant-safe references, ENABLE/FORCE RLS и узкими DB grants.

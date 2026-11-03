@@ -13,7 +13,8 @@
     "check:types": "tsc --project tsconfig.tools.json",
     "check:python": "uv run --locked ruff check . && uv run --locked ruff format --check .",
     "check:docs": "uv run --locked python docs/validation/check_documents.py",
-    "check:db": "uv run --locked pytest apps/api/tests/test_database.py apps/api/tests/test_tenant_database.py -q -W error",
+    "check:db": "uv run --locked pytest apps/api/tests/test_database.py apps/api/tests/test_tenant_database.py apps/api/tests/test_user_database.py -q -W error",
+    "check:accounts": "uv run --locked pytest apps/api/tests/test_accounts.py -q -W error",
     "check:api-db": "uv run --locked pytest apps/api/tests/test_api_database.py -q",
     "check:queue": "uv run --locked pytest apps/api/tests/test_queue.py -q -W error",
     "check:queue-live": "docker compose --profile checks run --rm --no-deps queue-check",
@@ -36,7 +37,7 @@
     "contracts:build": "pnpm --filter @finsight/contracts build",
     "contracts:smoke": "pnpm --filter @finsight/contracts test:live",
     "check:contracts": "pnpm contracts:check && pnpm contracts:build && pnpm --filter @finsight/contracts check:types && tsc -p packages/contracts/tests/tsconfig.json && pnpm --filter @finsight/contracts test",
-    "check": "pnpm run check:toolchain && pnpm run check:types && pnpm run check:python && pnpm run check:docs && pnpm run check:contracts && pnpm run check:web && pnpm run check:queue && pnpm run check:storage"
+    "check": "pnpm run check:toolchain && pnpm run check:types && pnpm run check:python && pnpm run check:docs && pnpm run check:contracts && pnpm run check:web && pnpm run check:accounts && pnpm run check:queue && pnpm run check:storage"
   },
   "devDependencies": {
     "@types/node": "24.19.2",

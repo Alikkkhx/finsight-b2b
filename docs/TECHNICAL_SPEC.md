@@ -93,7 +93,7 @@ PostgreSQL — источник долговечных состояний. Redis
 
 **4. Monorepo**
 
-Целевая структура: после 0.9 существуют workspaces web/API/contracts, status shell, core/db/workers/storage, Alembic harness без предметных revisions, generated client и unit/live/browser checks. Compose объединяет web/API/worker/migrate/PostgreSQL/Redis/private S3; GitHub Actions проверяет builds/tests/контракты, фактические probes и audit. В 1.1 добавлены models организаций/филиалов и revision 0001 с tenant RLS; остальные domain modules и business seed относятся к следующим шагам. Приёмка: [журнал 0.9](validation/step-0.9.md); запуск: [run](run.md).
+Целевая структура: после 0.9 существуют workspaces web/API/contracts, status shell, core/db/workers/storage, Alembic harness без предметных revisions, generated client и unit/live/browser checks. Compose объединяет web/API/worker/migrate/PostgreSQL/Redis/private S3; GitHub Actions проверяет builds/tests/контракты, фактические probes и audit. В 1.1–1.2 добавлены models организаций/филиалов/users, revisions 0001/0002, tenant RLS и account primitives; остальные domain modules и business seed относятся к следующим шагам. Приёмка: [журнал 0.9](validation/step-0.9.md); запуск: [run](run.md).
 
 ```text
 finsight-b2b/
@@ -199,6 +199,8 @@ DPD в основном аналитическом сценарии берётс
 Для Analyst/Viewer scope по умолчанию assigned и пуст: grant выдаёт Organization Admin. `all` доступен только явным назначением администратором; для Branch Manager запрещён. Права складываются внутри разрешённого tenant, доступ по филиалам проверяется отдельно. Нельзя снять права последнего активного Organization Admin обычной операцией.
 
 Пароли Argon2id. Access JWT — 10 минут; rotating refresh — 7 дней с абсолютным lifetime семейства, сервер хранит только hashes. Refresh single-use, операция атомарна; обнаруженный reuse отзывает семейство. Web сериализует refresh-запросы, а отказ требует повторного входа. Logout отзывает сессию; backend проверяет её статус и authorization_version, а не доверяет старым role claims до истечения JWT.
+
+Уточнение 1.2: users хранит canonical normalized_email (ASCII, lowercase всего адреса, syntax validation без DNS; unique внутри tenant), password_hash, status active/inactive (default inactive), authorization_version >= 1 и UTC created_at. Пароль — 15…128 Unicode code points без strip/normalization/truncation. Argon2id v19: 65536 KiB, t=3, p=4, salt=16 bytes, result=32 bytes; verify ограничивает PHC profile до crypto call. Новый profile требует отдельной forward migration. UserSummary не включает credential. Это foundation, а не готовые login/сессии/аудит или проверка владения email; [ADR-0017](decisions/0017-user-accounts-passwords.md), [identity](identity.md).
 
 Cookies HttpOnly/Secure/SameSite=Lax; state-changing requests используют CSRF token, привязанный к сессии, и проверку Origin. CORS allowlist, без wildcard credentials. Демо использует один origin через web proxy; local HTTP исключение допускается только при явном development mode на loopback и синтетических данных. В production/pilot небезопасные cookies запрещают startup.
 
