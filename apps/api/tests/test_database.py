@@ -1,4 +1,4 @@
-"""Privilege boundaries and an empty Alembic graph, exercised on PostgreSQL."""
+"""Privilege boundaries and the current Alembic graph, exercised on PostgreSQL."""
 
 from decimal import Decimal
 from pathlib import Path
@@ -25,17 +25,19 @@ def test_login_roles_have_no_cluster_privileges(engines, role):
         assert connection.scalar(text("SHOW timezone")) == "UTC"
 
 
-def test_empty_migration_graph_and_no_schema_drift(engines):
+def test_migration_head_and_no_schema_drift(engines):
     config = Config(str(API / "alembic.ini"))
     command.upgrade(config, "head")
     command.current(config, check_heads=True)
     command.check(config)
     with engines["migrator"].connect() as connection:
-        assert connection.scalar(text("SELECT count(*) FROM migration.alembic_version")) == 0
-        assert (
-            connection.execute(text("SELECT tablename FROM pg_tables WHERE schemaname='app'")).all()
-            == []
-        )
+        assert connection.scalars(
+            text("SELECT version_num FROM migration.alembic_version")
+        ).all() == ["0001"]
+        tables = connection.scalars(
+            text("SELECT tablename FROM pg_tables WHERE schemaname='app'")
+        ).all()
+        assert sorted(tables) == ["branches", "organizations"]
 
 
 def test_runtime_dml_and_decimal_roundtrip(engines, probe_table):

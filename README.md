@@ -6,7 +6,7 @@ FinSight AI — рабочий инструмент сотрудника бан�
 
 Главный результат — воспроизводимое расследование, которое сотрудник может проверить и использовать при обсуждении дальнейших действий. Dashboard, AI-интерфейс и отчёты предоставляют разные способы работы с этим результатом.
 
-**Статус проекта: технический фундамент Phase 0 завершён, шаг 0.9.** Проверены workspaces, PostgreSQL/Alembic, FastAPI/generated client, Next.js status shell, Redis/Linux worker, private S3 и общий Compose/CI. Фактическая приёмка и ограничения image audit: [журнал 0.9](docs/validation/step-0.9.md). Авторизация, банковская аналитика и domain tables ещё не реализованы. Описанные ниже бизнес-возможности — требования следующих фаз. Репозиторий: `Alikkkhx/finsight-b2b`.
+**Статус проекта: Phase 0 завершена; Phase 1 начата с шага 1.1.** К foundation 0.9 добавлены organizations/branches, первая Alembic-миграция и transaction-local tenant RLS. Инструкции: [identity](docs/identity.md), проверки своего объёма: [журнал 1.1](docs/validation/step-1.1.md). Пользователи, login, RBAC/branch grants и банковская аналитика ещё не реализованы. Ограничения image audit foundation сохраняются: [журнал 0.9](docs/validation/step-0.9.md). Описанные ниже остальные бизнес-возможности — требования следующих шагов. Репозиторий: `Alikkkhx/finsight-b2b`.
 
 Документация: [ТЗ v1.2](docs/TECHNICAL_SPEC.md) · [правила AGENTS](AGENTS.md) · [архитектура](docs/architecture/overview.md) · [ADR](docs/decisions/README.md) · [план шагов](docs/PLAN.md) · [трассировка требований](docs/requirements.md) · [проверки](docs/validation/README.md).
 
@@ -160,7 +160,7 @@ Frontend отображает результаты backend и не дублир�
 
 Модуль владеет своими API, schemas, services, repositories и предметными тестами. Общие `core`, `db` и `workers` предоставляют техническую инфраструктуру. Каталог `analytics` содержит чистые математические примитивы, а не вторую независимую реализацию KPI.
 
-**Структура репозитория.** Дерево ниже описывает целевую структуру. После 0.9 реализованы workspaces, web/API/core/db/workers/storage, Alembic harness, generated contracts, unit/live/browser tests, backend/web Dockerfiles, общий Compose и GitHub Actions. В runtime — web/API/worker/migrate/PostgreSQL/Redis/SeaweedFS node; profile checks запускается отдельно. Доменные модули и synthetic business generator относятся к следующим фазам.
+**Структура репозитория.** Дерево ниже описывает целевую структуру. После 0.9 реализованы workspaces, web/API/core/db/workers/storage, Alembic harness, generated contracts, unit/live/browser tests, backend/web Dockerfiles, общий Compose и GitHub Actions. В runtime — web/API/worker/migrate/PostgreSQL/Redis/SeaweedFS node; profile checks запускается отдельно. В 1.1 добавлены модели organizations/branches и revision 0001; остальные доменные модули и synthetic business generator относятся к следующим шагам.
 
 ```text
 finsight-b2b/
@@ -471,7 +471,7 @@ Phase 0 ограничивается фундаментом: без предме
 
 Исправления и необходимые повторные проверки внутри уже начатого шага выполняются до его завершения без отдельных запросов на каждый баг. Если обязательная проверка недоступна из-за окружения или есть неустранённый блокирующий дефект, шаг не объявляется принятым. Причина, влияние и способ устранения записываются; новая функциональность поверх незакрытого шага не начинается. Неизвестные дефекты нельзя объявлять отсутствующими только на основании зелёных тестов.
 
-Шаги **0.1–0.3** создали документы/workspaces/PostgreSQL, **0.4–0.8** — API/contracts/web/queue/S3, **0.9** — общий запуск и CI. История и результаты: [validation](docs/validation/README.md), текущая приёмка: [0.9](docs/validation/step-0.9.md). Следующая **Phase 1 — Identity и доступы** требует отдельного разбиения и нового указания владельца; она не начата.
+Шаги **0.1–0.3** создали документы/workspaces/PostgreSQL, **0.4–0.8** — API/contracts/web/queue/S3, **0.9** — общий запуск и CI. **1.1** вводит схему organizations/branches и tenant RLS; [validation](docs/validation/README.md) хранит фактические результаты. Остальной объём **Phase 1 — Identity и доступы** реализуется отдельными шагами; разрешение на 1.1 не разрешает следующий.
 
 **Тестирование и критерии готовности.**
 
@@ -543,4 +543,4 @@ pnpm check
 9. Исправлять выявленные дефекты текущего шага и выполнять необходимые повторные проверки до завершения. Не обходить failing checks и не переходить дальше при блокирующей ошибке.
 10. Сохранять документацию, независимые контрольные расчёты и воспроизводимые результаты по шагам, чтобы реализацию можно было проверить и объяснить, в том числе на дипломной защите.
 
-Ближайшая будущая задача — разбиение **Phase 1: Identity, организации/филиалы, сессии, роли, scope и audit** на небольшие шаги после отдельного указания владельца. Реализация завершена в границах 0.9; последующие уточнения документации не запускают следующую фазу автоматически.
+Текущая разрешённая реализация ограничена **1.1: organizations/branches и tenant RLS**. Пользователи, сессии, роли, branch scope и audit вводятся следующими небольшими шагами после отдельного указания владельца. Завершение 1.1 не запускает следующий шаг автоматически.

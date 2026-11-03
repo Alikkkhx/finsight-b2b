@@ -1,5 +1,12 @@
 **История изменений**
 
+**04.11.2026 — шаг 1.1, организации/филиалы и tenant RLS**
+
+- Добавлены SQLAlchemy-модели и migration 0001 для organizations/branches с constraints, tenant-safe references, ENABLE/FORCE RLS и узкими DB grants.
+- Добавлен transaction-local tenant helper и реальные PostgreSQL tests прямого чтения/записи, missing/spoofed context, owner FORCE и pool reuse; обновлены head/drift/health checks и команда check:db.
+- Fresh-start проверка выявила несовпадение CRLF password parsing в init SQL; bootstrap теперь нормализует окончания строк без перезаписи существующих credentials/roles.
+- [Identity](docs/identity.md), [ADR-0016](docs/decisions/0016-tenant-directory-schema.md), [проверки и ограничения](docs/validation/step-1.1.md). Auth/RBAC и следующий шаг не начаты.
+
 **04.11.2026 — продуктовые приоритеты и подготовка пилота**
 
 - Добавлен [разбор предложений владельца](docs/PRODUCT_STRATEGY.md): конкурентные пересечения с первичными источниками, фокус на двух deterministic сценариях и качестве данных, будущие pilot gates, расширения и методика измерения ROI.

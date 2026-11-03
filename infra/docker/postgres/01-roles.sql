@@ -1,8 +1,10 @@
 \set ON_ERROR_STOP on
 \set QUIET on
 \getenv db_name POSTGRES_DB
-\set migrator_password `cat /run/secrets/migrator_password`
-\set runtime_password `cat /run/secrets/runtime_password`
+-- Normalize Windows line endings exactly as the application/healthcheck do.
+-- This only affects first initialization; existing role passwords are untouched.
+\set migrator_password `tr -d '\r\n' < /run/secrets/migrator_password`
+\set runtime_password `tr -d '\r\n' < /run/secrets/runtime_password`
 
 CREATE ROLE finsight_migrator LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE
     NOINHERIT NOREPLICATION NOBYPASSRLS PASSWORD :'migrator_password';

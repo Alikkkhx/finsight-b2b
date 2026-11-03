@@ -2,7 +2,7 @@
 
 from alembic import context
 from app.db.connection import database_engine
-from app.db.metadata import metadata
+from app.db.models import metadata
 from sqlalchemy import text
 
 if context.is_offline_mode():

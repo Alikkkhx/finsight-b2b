@@ -93,7 +93,7 @@ PostgreSQL — источник долговечных состояний. Redis
 
 **4. Monorepo**
 
-Целевая структура: после 0.9 существуют workspaces web/API/contracts, status shell, core/db/workers/storage, Alembic harness без предметных revisions, generated client и unit/live/browser checks. Compose объединяет web/API/worker/migrate/PostgreSQL/Redis/private S3; GitHub Actions проверяет builds/tests/контракты, фактические probes и audit. Domain modules и business seed относятся к следующим фазам. Приёмка: [журнал 0.9](validation/step-0.9.md); запуск: [run](run.md).
+Целевая структура: после 0.9 существуют workspaces web/API/contracts, status shell, core/db/workers/storage, Alembic harness без предметных revisions, generated client и unit/live/browser checks. Compose объединяет web/API/worker/migrate/PostgreSQL/Redis/private S3; GitHub Actions проверяет builds/tests/контракты, фактические probes и audit. В 1.1 добавлены models организаций/филиалов и revision 0001 с tenant RLS; остальные domain modules и business seed относятся к следующим шагам. Приёмка: [журнал 0.9](validation/step-0.9.md); запуск: [run](run.md).
 
 ```text
 finsight-b2b/
@@ -127,6 +127,8 @@ Makefile — удобная оболочка. Обязательны эквив�
 **5. Данные, версии и ограничения БД**
 
 Каждая tenant-owned таблица содержит non-null organization_id, включая link/child tables. `organizations.id` сам является tenant key. Межтабличные ссылки содержат organization_id и ссылаются на соответствующие unique pairs. Уникальность естественных ключей ограничена организацией и source_system. UUID не используется как механизм доступа.
+
+Уточнение схемы 1.1: organization slug глобально уникален и lowercase (идентификатор входа); branch_code регистрозависим и уникален внутри tenant. Первые таблицы используют UUID/server default, timestamptz created_at, статусы active/inactive, фиксированные KZT/Asia/Almaty и проверки непустых имён. Branch содержит unique (organization_id, id) для будущих composite FK. ENABLE/FORCE RLS и transaction-local tenant context защищают обе таблицы; runtime читает organization и выполняет DML branches, а provisioning организации остаётся административной операцией. Это не реализованные login/RBAC или branch grants. Детали, ограничения и тесты: [ADR-0016](decisions/0016-tenant-directory-schema.md), [identity](identity.md).
 
 | Группа | Сущности и обязательные данные сверх технических id/created_at |
 |---|---|

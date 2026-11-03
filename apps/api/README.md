@@ -1,5 +1,7 @@
 **API workspace**
 
+В 1.1 добавлены SQLAlchemy models organizations/branches, revision 0001 и tenant transaction/RLS. Реальные DB проверки: [identity](../../docs/identity.md), [step-1.1](../../docs/validation/step-1.1.md). Публичные organization/branch/auth endpoints пока отсутствуют; текущий OpenAPI не меняется.
+
 В 0.7 добавлен общий app/workers с Linux Celery runtime; код/API зависимости и uv.lock общие. Запуск очереди и checks profile: [queue](../../docs/queue.md), результаты: [step-0.7](../../docs/validation/step-0.7.md). Банковские async endpoints/jobs ещё не реализованы; нынешние HTTP health contracts не менялись.
 
 Участник корневого uv workspace с общими `uv.lock` и `.venv`. В 0.4 реализован FastAPI factory/lifespan с live/ready, проверяемой конфигурацией и безопасными ошибками/logs. Запуск из корня: `pnpm dev:api`; HTTP contracts и проверки: [runtime](../../docs/api/runtime.md), [step-0.4](../../docs/validation/step-0.4.md). Подключение PostgreSQL/Alembic: [database](../../docs/database.md). Исходники импортируются из apps/api; package=false сохранён до упаковки устанавливаемого приложения. Worker позднее использует этот же backend-код. Следующий шаг определяется [PLAN](../../docs/PLAN.md) и разрешением владельца.

@@ -7,7 +7,10 @@ from fastapi.testclient import TestClient
 from sqlalchemy import text
 
 
-def test_postgresql_probe_uses_runtime_role_and_preserves_empty_schema(engines, probe_credentials):
+def test_postgresql_probe_uses_runtime_role_and_preserves_schema(engines, probe_credentials):
+    query = text("SELECT tablename FROM pg_tables WHERE schemaname='app' ORDER BY tablename")
+    with engines["migrator"].connect() as connection:
+        before = connection.scalars(query).all()
     app = create_app(Settings(environment="test", **probe_credentials))
     with TestClient(app) as client:
         assert client.get("/health/live").status_code == 200
@@ -20,4 +23,4 @@ def test_postgresql_probe_uses_runtime_role_and_preserves_empty_schema(engines, 
     assert old_pool.checkedin() == 0
     assert app.state.health_engine.pool is not old_pool
     with engines["migrator"].connect() as connection:
-        assert connection.scalar(text("SELECT count(*) FROM pg_tables WHERE schemaname='app'")) == 0
+        assert connection.scalars(query).all() == before == ["branches", "organizations"]

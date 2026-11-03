@@ -1,3 +1,5 @@
 **Migration revisions**
 
-В 0.3 каталог намеренно не содержит revisions: `upgrade head` проверяет пустой Alembic graph и создаёт только техническую таблицу `migration.alembic_version`. Предметные таблицы начинаются в Phase 1. Созданная новая migration должна содержать настоящие операции и осмысленное обратное действие либо явно документированный запрет отката. Не создавать пустую business migration ради зелёного статуса.
+В 0.3–0.9 graph был пустым. В 1.1 добавлена `0001_organizations_branches.py`: настоящие organizations/branches, constraints, RLS и grants. `upgrade head` применяет revision 0001; `alembic check` сравнивает зарегистрированные модели со схемой, но RLS/grants проверяются отдельными реальными tests. Runtime startup не вызывает create_all.
+
+Applied revisions не переписывать; новые изменения — новой migration. Downgrade 0001 удаляет обе таблицы и данные, поэтому проверять его можно только на отдельной пустой development БД, без текущих данных. На сохраняемом окружении использовать forward fixes. Осмысленное обратное действие либо явно документированный запрет отката обязателен для каждой новой revision.

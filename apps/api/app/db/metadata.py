@@ -1,6 +1,7 @@
-"""Empty metadata owned by future domain models; never call create_all at startup."""
+"""Shared declarative registry; schema changes are applied only through Alembic."""
 
 from sqlalchemy import MetaData
+from sqlalchemy.orm import DeclarativeBase
 
 metadata = MetaData(
     schema="app",
@@ -12,3 +13,7 @@ metadata = MetaData(
         "pk": "pk_%(table_name)s",
     },
 )
+
+
+class Base(DeclarativeBase):
+    metadata = metadata
