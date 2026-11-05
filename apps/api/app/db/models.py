@@ -2,8 +2,26 @@
 
 from app.db.metadata import metadata
 from app.modules.audit.models import AuditLog
+from app.modules.auth.access.models import (
+    Role,
+    UserBranchGrant,
+    UserPermission,
+    UserRole,
+    UserScope,
+)
 from app.modules.auth.models import User
 from app.modules.branches.models import Branch
 from app.modules.organizations.models import Organization
 
-__all__ = ["AuditLog", "Branch", "Organization", "User", "metadata"]
+__all__ = [
+    "AuditLog",
+    "Branch",
+    "Organization",
+    "Role",
+    "User",
+    "UserBranchGrant",
+    "UserPermission",
+    "UserRole",
+    "UserScope",
+    "metadata",
+]

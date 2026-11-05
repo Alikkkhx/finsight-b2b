@@ -89,3 +89,5 @@ Web versions 0.6: Next 16.4.3, React/DOM 19.3.1, @types/react/DOM 19.3.0, Tailwi
 В 1.2 добавлен `pnpm check:accounts`: real Argon2id/email/projection tests без БД, входит в общий pnpm check. `pnpm check:db` также включает real users suite; для него нужен PostgreSQL/явный host override либо полный stack.py check внутри контейнеров. Политика и границы: [identity](identity.md).
 
 В 1.3 добавлен `pnpm check:audit`: offline strict audit contracts, входит в общий pnpm check. `pnpm check:db` и полный container backend suite включают настоящий audit PostgreSQL набор. Новых зависимостей/lockfile изменений нет. Transaction/permission policy и ограничения: [audit](audit.md).
+
+В 1.4 добавлен `pnpm check:access` (независимая role matrix/strict commands/scope), входит в общий check. check:db/container suite включают реальный [access PostgreSQL suite](../apps/api/tests/test_access_database.py), включая concurrency/actual audit fault. Новых зависимостей и generated HTTP DTO нет; [access](access.md).

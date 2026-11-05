@@ -26,5 +26,15 @@ def test_postgresql_probe_uses_runtime_role_and_preserves_schema(engines, probe_
         assert (
             connection.scalars(query).all()
             == before
-            == ["audit_logs", "branches", "organizations", "users"]
+            == [
+                "audit_logs",
+                "branches",
+                "organizations",
+                "roles",
+                "user_branch_grants",
+                "user_permissions",
+                "user_roles",
+                "user_scope",
+                "users",
+            ]
         )

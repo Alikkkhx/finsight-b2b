@@ -1,5 +1,11 @@
 **История изменений**
 
+**05.11.2026 — шаг 1.4, внутренний bank access foundation**
+
+- Добавлены tenant roles/grants/revision 0004, fixed bank catalog без platform role, строгие assignment commands и независимая permission/scope policy.
+- Добавлены coherent current reader и versioned audited replace/deactivate: default deny, stale conflict, last-active-admin/read-write concurrency и безопасные ошибки.
+- Реальные PostgreSQL проверки, [ADR-0019](docs/decisions/0019-bank-access-control.md), [access](docs/access.md), [приёмка](docs/validation/step-1.4.md). Login/bootstrap/HTTP/UI и следующая фаза не вводились.
+
 **05.11.2026 — шаг 1.3, tenant audit foundation**
 
 - Добавлены audit_logs/revision 0003, tenant-safe actor/branch references, ENABLE/FORCE RLS, append-only runtime и server-generated UUID/time.

@@ -62,7 +62,7 @@ Customer Service, SLA, FX, прогнозы и интеграции с core bank
 | Компонент | Решение v1.2 |
 |---|---|
 | Web | Node.js 24.22.2, Next.js 16.4.3 App Router, React 19.3.1, strict TypeScript 6.0.3, Tailwind 4.3.3, Lucide 1.66.0; shell/status реализованы в 0.6. shadcn/ui, ECharts, TanStack Query, React Hook Form, Zod добавляются с соответствующими функциями. |
-| API | Python 3.14.10 (в пределах исходного требования 3.12+), FastAPI 0.162.0, Pydantic 2.14.2/settings 2.16.2, Uvicorn 0.54.0, SQLAlchemy 2.1.6, Alembic 1.20.1. Реализованный объём — HTTP/database foundation, не предметные модули. |
+| API | Python 3.14.10 (в пределах исходного требования 3.12+), FastAPI 0.162.0, Pydantic 2.14.2/settings 2.16.2, Uvicorn 0.54.0, SQLAlchemy 2.1.6, Alembic 1.20.1. Реализованы HTTP/database/identity/access foundations; банковская аналитика относится к следующим фазам. |
 | API contracts | Offline OpenAPI export, openapi-typescript 7.13.0, openapi-fetch 0.17.0; generator/build TS 5.9.3, root consumer TS 6.0.3. Текущие health contracts и dependency fixes: [contracts](api/contracts.md). |
 | Расчёты | PostgreSQL NUMERIC и Python Decimal; SQL-агрегации, стандартный CSV reader и openpyxl для XLSX. Polars добавляется только при подтверждённой потребности обработки, с тестом Decimal. Pandas/NumPy не являются обязательными зависимостями демо. |
 | Persistence | PostgreSQL; Redis 8.10.3 как broker, Celery 5.6.3/Kombu 5.6.2/redis-py 6.4.0 из общего backend-кода. В 0.7 реализована technical probe; business jobs/outbox — Phase 2. |
@@ -93,7 +93,7 @@ PostgreSQL — источник долговечных состояний. Redis
 
 **4. Monorepo**
 
-Целевая структура: после 0.9 существуют workspaces web/API/contracts, status shell, core/db/workers/storage, Alembic harness без предметных revisions, generated client и unit/live/browser checks. Compose объединяет web/API/worker/migrate/PostgreSQL/Redis/private S3; GitHub Actions проверяет builds/tests/контракты, фактические probes и audit. В 1.1–1.3 добавлены models организаций/филиалов/users/audit_logs, revisions 0001–0003, tenant RLS, account primitives и внутренний audit writer; остальные domain modules и business seed относятся к следующим шагам. Приёмка: [журнал 0.9](validation/step-0.9.md); запуск: [run](run.md).
+Целевая структура: после 0.9 существуют workspaces web/API/contracts, status shell, core/db/workers/storage, Alembic harness без предметных revisions, generated client и unit/live/browser checks. Compose объединяет web/API/worker/migrate/PostgreSQL/Redis/private S3; GitHub Actions проверяет builds/tests/контракты, фактические probes и audit. В 1.1–1.4 добавлены identity/audit/roles/grants models, revisions 0001–0004, tenant RLS, account primitives и внутренние audit/access services; остальные domain modules и business seed относятся к следующим шагам. Приёмка: [журнал 0.9](validation/step-0.9.md); запуск: [run](run.md).
 
 ```text
 finsight-b2b/
@@ -197,6 +197,8 @@ DPD в основном аналитическом сценарии берётс
 | Viewer | Нет | Нет | Только агрегаты разрешённого scope | Чтение готового aggregate report, без генерации и клиентских строк | Нет |
 
 Для Analyst/Viewer scope по умолчанию assigned и пуст: grant выдаёт Organization Admin. `all` доступен только явным назначением администратором; для Branch Manager запрещён. Права складываются внутри разрешённого tenant, доступ по филиалам проверяется отдельно. Нельзя снять права последнего активного Organization Admin обычной операцией.
+
+Уточнение 1.4: внутренний access foundation реализует роли/branch grants/extra permission в пяти tenant-owned tables, complete-assignment commands, version precondition, coherent READ COMMITTED reader с shared advisory try-lock и serialized audited mutations под exclusive advisory xact lock. Отсутствующие roles/grants дают пустой доступ; Admin bank-wide scope определяется ролью, явный all при Branch Manager запрещён. Admin+Manager получает bank-wide доступ от Admin. Inactive branch сохраняется для исторического scope; пригодность новой загрузки проверяет будущий import adapter. Last-active-admin guard применяется при снятии роли и внутренней деактивации, no-op не меняет version. Bootstrap/login/JWT/cookies/public adapters ещё отсутствуют; [ADR-0019](decisions/0019-bank-access-control.md), [access](access.md).
 
 Пароли Argon2id. Access JWT — 10 минут; rotating refresh — 7 дней с абсолютным lifetime семейства, сервер хранит только hashes. Refresh single-use, операция атомарна; обнаруженный reuse отзывает семейство. Web сериализует refresh-запросы, а отказ требует повторного входа. Logout отзывает сессию; backend проверяет её статус и authorization_version, а не доверяет старым role claims до истечения JWT.
 

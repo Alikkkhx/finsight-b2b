@@ -1,5 +1,7 @@
 **API workspace**
 
+В 1.4 добавлены auth/access/revision 0004: bank roles, branch/extra grants, coherent current authorization и audited versioned replace/deactivate с last-admin guard. [Access](../../docs/access.md), [приёмка](../../docs/validation/step-1.4.md). check:access — offline, check:db/container suite — реальные PostgreSQL invariants/races. Публичных adapters и login нет; OpenAPI прежний.
+
 В 1.3 добавлены audit_logs/revision 0003, строгие payloads и внутренний writer: success атомарен с caller transaction, denial коммитится отдельно. Runtime append-only и tenant RLS проверяются настоящим PostgreSQL. [Audit](../../docs/audit.md), [приёмка 1.3](../../docs/validation/step-1.3.md). pnpm check:audit — offline; check:db/container suite — DB. Публичных audit/identity producers и reader нет, OpenAPI не менялся.
 
 В 1.2 добавлены users/revision 0002, bounded Argon2id/email primitives и безопасная проекция. [Identity](../../docs/identity.md), [приёмка 1.2](../../docs/validation/step-1.2.md). `pnpm check:accounts` — offline, `pnpm check:db` / container suite — real PostgreSQL. Login/сессии/публичные операции создания пользователей ещё не реализованы; OpenAPI не менялся.
