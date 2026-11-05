@@ -14,6 +14,7 @@
 | Продуктовое уточнение 04.11.2026 | [product-review](product-review-2026-11-04.md) | Конкурентные утверждения, приоритеты демо/пилота, согласованность документов; без начала Phase 1 |
 | 1.1 | [step-1.1](step-1.1.md) | Organizations/branches, migration 0001, настоящие tenant RLS/constraints/pool tests, upgrade и отдельный пустой migration sandbox |
 | 1.2 | [step-1.2](step-1.2.md) | Users/revision 0002, email/Argon2id/safe projection, настоящий PostgreSQL и upgrade/rollback собственного объёма |
+| 1.3 | [step-1.3](step-1.3.md) | Tenant audit/revision 0003, append-only runtime, payload allowlist, atomic success/independent denial, реальная DB и отдельный migration round-trip |
 
 Для чистого checkout сначала следовать [development](../development.md), затем выполнить `pnpm check` и `git diff --check`. Отдельная проверка документов: `uv run --locked python docs/validation/check_documents.py`. Скрипт использует только стандартную библиотеку Python; он читает файлы и ничего не меняет. Это вспомогательное средство, не приложение и не бизнес-реализация.
 

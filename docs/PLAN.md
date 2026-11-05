@@ -2,7 +2,7 @@
 
 Рабочая база: [ТЗ v1.2](TECHNICAL_SPEC.md), [AGENTS](../AGENTS.md), [ADR](decisions/README.md). Ни одна строка плана не является самостоятельным разрешением к реализации. Для каждого шага нужны цель, критерии готовности, фактические проверки, исправления, отдельный commit и отчёт; затем остановка до подтверждения владельца.
 
-**Текущая граница.** После 1.1 разрешён шаг 1.2: модель users/revision 0002, canonical email, bounded Argon2id и safe projection. Приёмка: [step-1.2](validation/step-1.2.md), команды: [identity](identity.md). Login, сессии, RBAC/branch grants, аудит пользовательских операций и банковская аналитика остаются следующими отдельными шагами. Завершение 1.2 не разрешает следующий шаг.
+**Текущая граница.** Разрешён и реализуется только шаг 1.3: audit_logs/revision 0003, типизированный внутренний writer, tenant RLS/append-only runtime и транзакционные гарантии. Приёмка: [step-1.3](validation/step-1.3.md), команды/ограничения: [audit](audit.md). Login, сессии, RBAC/branch grants, публичные audit/identity endpoints и банковская аналитика остаются следующими отдельными шагами. Завершение 1.3 не разрешает следующий шаг.
 
 | Шаг | Ограниченный результат | Приёмка своего объёма | Зависимость |
 |---|---|---|---|
@@ -17,6 +17,7 @@
 | 0.9 | Совместный Compose, CI и инструкции чистого запуска | Все реализованные сервисы и проверки проходят; ready проверяет DB/Redis/S3; нет публичных чувствительных ports | 0.6–0.8 |
 | 1.1 | SQLAlchemy organizations/branches, migration 0001, tenant transaction и RLS | Реальная DB: upgrade, head/drift, missing/cross-tenant SELECT/INSERT/UPDATE/DELETE, FK/constraints, owner FORCE, pool reuse; свежая БД и обратимость на отдельном пустом sandbox | 0.9 + явное указание владельца |
 | 1.2 | Tenant-owned users/revision 0002, email normalization, Argon2id, safe projection | Real crypto/Unicode/input bounds; real DB tenant/owner/constraints/defaults; upgrade поверх 0001, свежая БД и отдельный rollback; code/contracts checks, commit/push/CI | 1.1 + явное указание владельца |
+| 1.3 | Tenant audit/revision 0003, typed writer, append-only runtime, metadata allowlist | Real PostgreSQL RLS/FK/grants/server fields, success atomicity и denial survival, bounded lock/pool errors, fresh upgrade/rollback с сохранением identity; checks, commit/push/CI | 1.2 + явное указание владельца |
 
 Это предварительные границы будущих шагов, не обещание выполнить их пачкой. В начале каждого уточняются файлы, совместимость и проверки; новый блокер может изменить разбиение с записью причины. Ранний health не утверждает готовность ещё не реализованных capabilities. Probe-задачи не подменяют бизнес-jobs Phase 2.
 

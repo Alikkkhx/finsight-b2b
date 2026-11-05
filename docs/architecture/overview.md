@@ -1,6 +1,6 @@
 **Архитектура FinSight AI**
 
-Обновлено: 04.11.2026. Статус: фундамент 0.9 с общим Compose/CI; в 1.1–1.2 добавлены organizations/branches/users, revisions 0001/0002, transaction-local tenant RLS и account primitives. Публичные identity/business API пока не реализованы. Границы и проверки: [identity](../identity.md), [1.1](../validation/step-1.1.md), историческая приёмка foundation: [0.9](../validation/step-0.9.md). Требования: [ТЗ v1.2](../TECHNICAL_SPEC.md), решения: [ADR](../decisions/README.md), запуск: [run](../run.md).
+Обновлено: 05.11.2026. Статус: фундамент 0.9 с общим Compose/CI; в 1.1–1.3 добавлены organizations/branches/users/audit_logs, revisions 0001–0003, tenant RLS, account primitives и внутренний audit writer. Публичные identity/business/audit API пока не реализованы. Границы: [identity](../identity.md), [audit](../audit.md), текущая приёмка: [1.3](../validation/step-1.3.md), историческая foundation: [0.9](../validation/step-0.9.md). Требования: [ТЗ v1.2](../TECHNICAL_SPEC.md), решения: [ADR](../decisions/README.md), запуск: [run](../run.md).
 
 Два пользовательских результата: расследовать невыполнение плана выдач и объяснить наблюдаемое изменение числа/доли клиентов с DPD30+. Оба должны воспроизводиться из сохранённых версий без LLM. Сотрудник видит расчёты, источники и границы выводов; система не принимает кредитные решения.
 

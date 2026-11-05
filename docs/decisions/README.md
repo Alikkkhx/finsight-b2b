@@ -21,5 +21,6 @@ ADR-0001…0007 приняты в шаге 0.1 как рабочая база с
 | [0015](0015-compose-ci-readiness.md) | Общий Compose, тройной readiness, readonly CI и реальные failure/recovery checks |
 | [0016](0016-tenant-directory-schema.md) | Организации/филиалы, первая migration и transaction-local tenant RLS |
 | [0017](0017-user-accounts-passwords.md) | Tenant-owned users, canonical email, bounded Argon2id и safe projection |
+| [0018](0018-tenant-audit-trail.md) | Append-only tenant audit, allowlisted payloads и atomic success / independent denial |
 
 Нормативные детали: [ТЗ](../TECHNICAL_SPEC.md). Применимость решений и проверки: [requirements](../requirements.md). Шаги реализации: [PLAN](../PLAN.md).

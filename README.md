@@ -6,7 +6,7 @@ FinSight AI — рабочий инструмент сотрудника бан�
 
 Главный результат — воспроизводимое расследование, которое сотрудник может проверить и использовать при обсуждении дальнейших действий. Dashboard, AI-интерфейс и отчёты предоставляют разные способы работы с этим результатом.
 
-**Статус проекта: Phase 0 завершена; Phase 1 — шаг 1.2.** К organizations/branches и tenant RLS добавлены модель users/revision 0002, canonical email, Argon2id и безопасная проекция данных аккаунта. Инструкции: [identity](docs/identity.md), проверки своего объёма: [журнал 1.2](docs/validation/step-1.2.md). Login, сессии, RBAC/branch grants, управление сотрудниками и банковская аналитика ещё не реализованы. Ограничения image audit foundation сохраняются: [журнал 0.9](docs/validation/step-0.9.md). Описанные ниже остальные бизнес-возможности — требования следующих шагов. Репозиторий: `Alikkkhx/finsight-b2b`.
+**Статус проекта: Phase 0 завершена; Phase 1 — шаг 1.3.** Реализованы organizations/branches/users, tenant RLS, account primitives и tenant audit foundation/revision 0003. Аудит: append-only для runtime, ограниченный контракт без свободных сообщений и атомарность success/независимый commit denial. Инструкции: [identity](docs/identity.md), [audit](docs/audit.md), проверки: [журнал 1.3](docs/validation/step-1.3.md). Login, сессии, RBAC/branch grants, публичное управление сотрудниками/чтение аудита и банковская аналитика ещё не реализованы. Ограничения image audit foundation сохраняются: [журнал 0.9](docs/validation/step-0.9.md). Описанные ниже остальные бизнес-возможности — требования следующих шагов. Репозиторий: `Alikkkhx/finsight-b2b`.
 
 Документация: [ТЗ v1.2](docs/TECHNICAL_SPEC.md) · [правила AGENTS](AGENTS.md) · [архитектура](docs/architecture/overview.md) · [ADR](docs/decisions/README.md) · [план шагов](docs/PLAN.md) · [трассировка требований](docs/requirements.md) · [проверки](docs/validation/README.md).
 
@@ -162,7 +162,7 @@ Frontend отображает результаты backend и не дублир�
 
 Модуль владеет своими API, schemas, services, repositories и предметными тестами. Общие `core`, `db` и `workers` предоставляют техническую инфраструктуру. Каталог `analytics` содержит чистые математические примитивы, а не вторую независимую реализацию KPI.
 
-**Структура репозитория.** Дерево ниже описывает целевую структуру. После 0.9 реализованы workspaces, web/API/core/db/workers/storage, Alembic harness, generated contracts, unit/live/browser tests, backend/web Dockerfiles, общий Compose и GitHub Actions. В runtime — web/API/worker/migrate/PostgreSQL/Redis/SeaweedFS node; profile checks запускается отдельно. В 1.1–1.2 добавлены organizations/branches/users, revisions 0001/0002 и password/email primitives; остальные доменные модули и synthetic business generator относятся к следующим шагам.
+**Структура репозитория.** Дерево ниже описывает целевую структуру. После 0.9 реализованы workspaces, web/API/core/db/workers/storage, Alembic harness, generated contracts, unit/live/browser tests, backend/web Dockerfiles, общий Compose и GitHub Actions. В runtime — web/API/worker/migrate/PostgreSQL/Redis/SeaweedFS node; profile checks запускается отдельно. В 1.1–1.3 добавлены organizations/branches/users/audit_logs, revisions 0001–0003, password/email primitives и внутренний audit writer; остальные доменные модули и synthetic business generator относятся к следующим шагам.
 
 ```text
 finsight-b2b/
@@ -473,7 +473,7 @@ Phase 0 ограничивается фундаментом: без предме
 
 Исправления и необходимые повторные проверки внутри уже начатого шага выполняются до его завершения без отдельных запросов на каждый баг. Если обязательная проверка недоступна из-за окружения или есть неустранённый блокирующий дефект, шаг не объявляется принятым. Причина, влияние и способ устранения записываются; новая функциональность поверх незакрытого шага не начинается. Неизвестные дефекты нельзя объявлять отсутствующими только на основании зелёных тестов.
 
-Шаги **0.1–0.3** создали документы/workspaces/PostgreSQL, **0.4–0.8** — API/contracts/web/queue/S3, **0.9** — общий запуск и CI. **1.1** вводит organizations/branches и tenant RLS, **1.2** — users и password/email primitives; [validation](docs/validation/README.md) хранит фактические результаты. Остальной объём **Phase 1 — Identity и доступы** реализуется отдельными шагами; разрешение на текущий шаг не разрешает следующий.
+Шаги **0.1–0.3** создали документы/workspaces/PostgreSQL, **0.4–0.8** — API/contracts/web/queue/S3, **0.9** — общий запуск и CI. **1.1** вводит organizations/branches и tenant RLS, **1.2** — users и password/email primitives, **1.3** — tenant audit foundation; [validation](docs/validation/README.md) хранит фактические результаты. Остальной объём **Phase 1 — Identity и доступы** реализуется отдельными шагами; разрешение на текущий шаг не разрешает следующий.
 
 **Тестирование и критерии готовности.**
 
@@ -545,4 +545,4 @@ pnpm check
 9. Исправлять выявленные дефекты текущего шага и выполнять необходимые повторные проверки до завершения. Не обходить failing checks и не переходить дальше при блокирующей ошибке.
 10. Сохранять документацию, независимые контрольные расчёты и воспроизводимые результаты по шагам, чтобы реализацию можно было проверить и объяснить, в том числе на дипломной защите.
 
-Текущая разрешённая реализация ограничена **1.2: учётные записи, tenant RLS и password/email primitives**. Login, сессии, роли, branch scope и audit вводятся следующими небольшими шагами после отдельного указания владельца. Завершение шага: commit → push → проверка CI → отчёт и остановка; 1.3 автоматически не начинается.
+Текущая разрешённая реализация ограничена **1.3: tenant audit foundation**. Login, сессии, роли, branch scope, подключение audit producers и reader вводятся следующими небольшими шагами после отдельного указания владельца. Завершение шага: commit → push → проверка CI → отчёт и остановка; следующий шаг автоматически не начинается.

@@ -1,5 +1,11 @@
 **История изменений**
 
+**05.11.2026 — шаг 1.3, tenant audit foundation**
+
+- Добавлены audit_logs/revision 0003, tenant-safe actor/branch references, ENABLE/FORCE RLS, append-only runtime и server-generated UUID/time.
+- Добавлены строгий allowlisted payload и внутренние writers: atomic success, independent denial; fixed errors без raw inputs. Новых зависимостей нет.
+- Реальные PostgreSQL проверки прав/изоляции/rollback/lock/pool, offline contracts, документация и [ADR-0018](docs/decisions/0018-tenant-audit-trail.md). Результаты: [step-1.3](docs/validation/step-1.3.md). Login/producers/reader и следующий шаг не вводились.
+
 **04.11.2026 — шаг 1.2, учётные записи сотрудников**
 
 - Добавлены users/revision 0002, organization FK/composite identity, canonical email uniqueness, status/version/defaults, ENABLE/FORCE RLS и узкие grants.

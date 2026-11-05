@@ -1,0 +1,26 @@
+**Audit foundation — шаг 1.3**
+
+Реализованы [модель](../apps/api/app/modules/audit/models.py), [контракты](../apps/api/app/modules/audit/schemas.py), [writer](../apps/api/app/modules/audit/service.py) и [revision 0003](../apps/api/alembic/versions/0003_audit_trail.py). Решение и ограничения: [ADR-0018](decisions/0018-tenant-audit-trail.md), фактические проверки: [step-1.3](validation/step-1.3.md). Это внутренний tenant-known журнал для последующего подключения identity operations. Login, RBAC, management endpoints, audit reader и автоматические бизнес-события пока отсутствуют.
+
+Запись содержит organization_id, actor_kind и optional actor_id, optional branch_id, action, resource_type/id, outcome, request_id и metadata. UUID события и occurred_at назначает PostgreSQL; runtime не может их передать. Composite FK запрещают ссылаться на actor/branch другой организации. Resource ID обозначает цель или попытку и не удостоверяет существование объекта. Request ID создаёт доверенный caller; он связывает события, но не является уникальным ключом идемпотентности.
+
+Каталог этого шага:
+
+| Action | Outcome | Ограничения |
+|---|---|---|
+| user.create / user.update | succeeded | Resource user, actor user либо system |
+| access.check | denied | Resource user/organization/branch, обязательный reason_code; anonymous без actor_id допустим |
+
+Metadata — только changed_fields (до шести уникальных имён: status, normalized_email, password, roles, branch_grants, permissions) и optional reason_code (NOT_AUTHORIZED, NOT_AUTHENTICATED, INVALID_STATE, VALIDATION_FAILED). Это имена полей, без их значений. Свободные сообщения, email, пароли/хеши, токены, headers, SQL/exception text и банковские строки не допускаются. Наличие roles в каталоге не означает реализацию назначения ролей. Pydantic и независимые DB CHECK проверяют shape/allowlists; уникальность labels массива дополнительно проверяет сервис.
+
+**Использование доверенными сервисами.** Установить зависимости через `uv sync --locked --all-packages`. Caller получает tenant/actor/scope после собственной проверки полномочий. Один UUID из request не доказывает авторизацию; tenant helper не реализует её. Внешний endpoint для передачи AuditEvent отсутствует.
+
+1. Для успешной операции открыть обычную `tenant_transaction(runtime_engine, organization_id)`, выполнить mutation и вызвать `record_success(connection, event)` в этой же transaction. Writer не коммитит. Любая обработанная ошибка валидации/context/DB откатывает всю transaction и возвращает фиксированный AuditWriteError. Даже если caller перехватил исключение, уже выполненная mutation не сохранится. Returned UUID долговечен только после commit caller. AUTOCOMMIT запрещён.
+2. Для отказа откатить business transaction и вызвать `record_denial(runtime_engine, event)`. Он использует отдельное соединение/commit и работает также при aborted SQL в первом соединении. Organization/actor/branch должны быть уже committed. FK lock ожидание ограничено 1 с, SQL statement — 3 с; pool/connect timeout задаётся отдельно. Pool должен позволять отдельное соединение, если первое ещё занято.
+3. Ошибку аудита не скрывать и не превращать в разрешение доступа. Нет автоматического retry или обещания exactly-once: неизвестный результат commit требует отдельной политики producer. Журнал сам не доказывает, что действие caller выполнено; интеграция проверяется с каждым будущим producer.
+
+**Права и хранение.** ENABLE/FORCE RLS действует для runtime и owner; без tenant context чтение пустое и insert запрещён. Runtime получает tenant SELECT и column-level INSERT, без UPDATE/DELETE/TRUNCATE/DDL. Это append-only для application role. Migrator/owner/superuser остаются доверенной административной границей; криптографическая неизменяемость/WORM не реализованы. IDs и история действий чувствительны, даже без PII. Будущему reader нужны отдельные permissions и branch predicates; tenant RLS не заменяет branch authorization. Foreign keys препятствуют удалению связанных identity; cleanup/retention требует отдельного проекта с сохранением целостности.
+
+**Проверки.** `pnpm check:audit` — offline contracts, входит в `pnpm check`. `pnpm check:db` включает [настоящий PostgreSQL suite](../apps/api/tests/test_audit_database.py) и не пропускается при недоступной БД. В общем Docker environment: `uv run --locked python scripts/stack.py check --project finsight-dev` (на Windows при необходимости `--wsl Shannon` по [run](run.md)). Проверяются роли/прямой SQL, cross-tenant/owner, composite FK, immutable server fields, metadata bypass, atomicity, denial survival и pool/lock cleanup. Миграция применяется `stack.py up`; current head — 0003, drift — Alembic check. Downgrade 0003 удаляет историю аудита и допустим только на отдельном новом disposable sandbox; existing volumes и applied migrations не сбрасывать.
+
+Unknown-organization/platform events, job IDs, multi-branch scopes, дополнительные actions, login success/failure, чтение/retention вводятся отдельными согласованными шагами и forward migrations.

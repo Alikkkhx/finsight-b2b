@@ -87,3 +87,5 @@ Web versions 0.6: Next 16.4.3, React/DOM 19.3.1, @types/react/DOM 19.3.0, Tailwi
 Перед использованием contracts в другом workspace выполнить contracts:build. После изменения API регенерировать файлы, проверить diff и добавить тесты поведения API; один generated snapshot их не заменяет. Отдельный offline набор экспорта: `uv run --locked pytest apps/api/tests/test_openapi_export.py -q -W error`.
 
 В 1.2 добавлен `pnpm check:accounts`: real Argon2id/email/projection tests без БД, входит в общий pnpm check. `pnpm check:db` также включает real users suite; для него нужен PostgreSQL/явный host override либо полный stack.py check внутри контейнеров. Политика и границы: [identity](identity.md).
+
+В 1.3 добавлен `pnpm check:audit`: offline strict audit contracts, входит в общий pnpm check. `pnpm check:db` и полный container backend suite включают настоящий audit PostgreSQL набор. Новых зависимостей/lockfile изменений нет. Transaction/permission policy и ограничения: [audit](audit.md).
