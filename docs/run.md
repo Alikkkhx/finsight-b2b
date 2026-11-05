@@ -14,6 +14,8 @@ Up создаёт отсутствующие secrets, проверяет configu
 
 На текущей Windows-машине Engine находится в WSL distro Shannon, project прежнего окружения — finsight-step03:
 
+Перед запуском оставить отдельный WSL terminal активным на всё время работы/проверок. Например, в отдельном терминале выполнить `wsl -d Shannon --exec sleep infinity`; завершать его через Ctrl+C только после stack.py stop. Иначе WSL может автоматически завершить distro и Docker между отдельными командами, несмотря на запущенные containers. Такой прерванный integration run необходимо повторить после восстановления сервисов.
+
 ```text
 uv run --locked python scripts/stack.py up --project finsight-step03 --wsl Shannon
 uv run --locked python scripts/stack.py check --project finsight-step03 --wsl Shannon
@@ -54,4 +56,4 @@ Actionlint archive проверяется SHA-256 до запуска; подд�
 
 В 0.9 SeaweedFS обновлён до 4.52 по digest для устранения CVE-2026-116587. Из Python runtime удалён неиспользуемый pip с отдельными vendored dependencies; из Next runtime — npm/corepack. Установка остаётся в build stages через закреплённые uv/pnpm; standalone runtime использует готовые зависимости. Результат повторного аудита — в журнале приёмки.
 
-PostgreSQL использует производный image finsight-postgres:dev из неизменённого official 18.6-bookworm digest. Заменён только gosu 1.20, пересобранный Go 1.27.3 из закреплённого source commit; build compiler не входит в runtime. Это устраняет scanner findings старой embedded Go stdlib без изменения server/entrypoint/PGDATA. Обоснование и ограничения достижимости CVE — в ADR-0015. Данные и роли не переинициализируются при обновлении image.
+PostgreSQL использует производный image finsight-postgres:dev из неизменённого official 18.6-bookworm digest. Gosu 1.20 пересобран Go 1.27.3 из закреплённого source commit; build compiler не входит в runtime. В 1.3 дополнительно обновлены apt/libapt до 2.6.2 через HTTPS для CVE-2026-109518. Backend и web применяют такое же точное обновление, Redis — 3.0.4 в derived finsight-redis:dev из прежнего pinned base; server versions/entrypoints сохранены. Это устраняет scanner findings старой embedded Go stdlib без изменения server/entrypoint/PGDATA. Обоснование и ограничения достижимости CVE — в ADR-0015. Данные и роли не переинициализируются при обновлении image.

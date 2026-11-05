@@ -5,6 +5,7 @@
 - Добавлены audit_logs/revision 0003, tenant-safe actor/branch references, ENABLE/FORCE RLS, append-only runtime и server-generated UUID/time.
 - Добавлены строгий allowlisted payload и внутренние writers: atomic success, independent denial; fixed errors без raw inputs. Новых зависимостей нет.
 - Реальные PostgreSQL проверки прав/изоляции/rollback/lock/pool, offline contracts, документация и [ADR-0018](docs/decisions/0018-tenant-audit-trail.md). Результаты: [step-1.3](docs/validation/step-1.3.md). Login/producers/reader и следующий шаг не вводились.
+- Первый CI выявил CVE-2026-109518 в Debian apt/libapt базовых images: добавлены точные security upgrades 2.6.2/3.0.4 через HTTPS, derived Redis image и повторная приёмка. Server/app versions и данные сохранены; image gate не ослаблен. Обоснование: [ADR-0015](docs/decisions/0015-compose-ci-readiness.md).
 
 **04.11.2026 — шаг 1.2, учётные записи сотрудников**
 

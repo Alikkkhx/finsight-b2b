@@ -1,5 +1,10 @@
 FROM ghcr.io/astral-sh/uv:0.13.6@sha256:af22a52f5eafef3d78e551599d405c02df61919d18028f0cea8eda93bc9986d0 AS uv
 FROM python:3.14.10-slim-bookworm@sha256:516b51cb9db2ef061e465c803e50f64361b82cefd91e525b889b967b83e83527 AS python-base
+# CVE-2026-109518: bootstrap over HTTPS and pin the Debian security update.
+RUN sed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.list.d/debian.sources \
+    && apt-get update --error-on=any \
+    && apt-get install --yes --no-install-recommends --only-upgrade apt=2.6.2 libapt-pkg6.0=2.6.2 \
+    && rm -rf /var/lib/apt/lists/*
 # uv installs from the lockfile; pip and its separately vendored packages are unused.
 RUN python -m pip uninstall --yes pip
 
