@@ -40,6 +40,20 @@ def http(stack, state):
 
 
 def inspect(stack):
+    default = json.loads(stack.compose("config", "--format", "json", capture=True))
+    operator = json.loads(
+        stack.compose("--profile", "operators", "config", "--format", "json", capture=True)
+    )
+    assert "bootstrap" not in default["services"], "Operator bootstrap started by default"
+    provision = operator["services"]["bootstrap"]
+    assert set(provision["networks"]) == {"database"}
+    assert not provision.get("ports")
+    assert provision["tty"] and provision["stdin_open"] and provision["read_only"]
+    assert provision["secrets"] == [
+        {"source": "migrator_password", "target": "db/migrator-password"}
+    ]
+    for service in ("api", "worker", "web"):
+        assert operator["services"][service] == default["services"][service]
     ids = stack.compose("ps", "-aq", capture=True).split()
     containers = json.loads(stack.output("inspect", *ids))
     expected = {

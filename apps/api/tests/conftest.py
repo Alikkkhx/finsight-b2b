@@ -46,6 +46,37 @@ def engines():
             engine.dispose()
 
 
+@pytest.fixture
+def bootstrapped(engines):
+    """Remove only successful bootstrap fixtures, never unrelated tenant data."""
+    from app.db.tenant import tenant_transaction
+
+    created = []
+    try:
+        yield created
+    finally:
+        for result in created:
+            with tenant_transaction(engines["migrator"], result.organization_id) as c:
+                for table in (
+                    "user_permissions",
+                    "user_branch_grants",
+                    "user_scope",
+                    "user_roles",
+                    "roles",
+                    "audit_logs",
+                    "users",
+                    "branches",
+                ):
+                    c.execute(
+                        text(f"DELETE FROM app.{table} WHERE organization_id=:org"),
+                        {"org": result.organization_id},
+                    )
+                c.execute(
+                    text("DELETE FROM app.organizations WHERE id=:org"),
+                    {"org": result.organization_id},
+                )
+
+
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_makereport(item, call):
     # Driver tracebacks can contain connection arguments even without --showlocals.

@@ -2,7 +2,7 @@
 
 Реализация: [models](../apps/api/app/modules/auth/access/models.py), [strict commands](../apps/api/app/modules/auth/access/schemas.py), [policy](../apps/api/app/modules/auth/access/policy.py), [repository](../apps/api/app/modules/auth/access/repository.py), [service](../apps/api/app/modules/auth/access/service.py), [revision 0004](../apps/api/alembic/versions/0004_bank_access.py). Решение: [ADR-0019](decisions/0019-bank-access-control.md), проверки: [step-1.4](validation/step-1.4.md).
 
-Это внутренние сервисы Identity & Access. Login/JWT/session/CSRF, bootstrap CLI, HTTP/UI управления и банковские endpoints ещё отсутствуют. Permission vocabulary задаёт будущие проверки, а не готовые business capabilities. Platform Admin не является банковской ролью; неизвестный инфраструктурный UUID не получает банковский доступ.
+Это внутренние сервисы Identity & Access. Login/JWT/session/CSRF, HTTP/UI управления и банковские endpoints ещё отсутствуют. Operator-only [bootstrap CLI](bootstrap.md) добавлен в 1.5: только новый tenant/admin, без изменения existing rights и implicit customer grant. Permission vocabulary задаёт будущие проверки, а не готовые business capabilities. Platform Admin не является банковской ролью; неизвестный инфраструктурный UUID не получает банковский доступ.
 
 | Роль | Базовые права | Scope |
 |---|---|---|

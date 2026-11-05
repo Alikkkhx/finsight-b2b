@@ -121,6 +121,22 @@ def main():
                 "no:cacheprovider",
                 state="up",
             )
+            stack.suite(
+                "backend-check",
+                "python",
+                "-m",
+                "pytest",
+                "apps/api/tests/integration/bootstrap_terminal.py",
+                "-q",
+                "-W",
+                "error",
+                "-p",
+                "no:cacheprovider",
+            )
+            # Imports the real runtime entry point without provisioning an operator account.
+            stack.compose(
+                "--profile", "operators", "run", "--rm", "--no-deps", "-T", "bootstrap", "--help"
+            )
         else:
             stack.compose("stop")
     except Exception:

@@ -35,6 +35,8 @@ PG health — authenticated TCP query, чтобы не принять init-only 
 
 **Проверки.**
 
+Шаг 1.5 добавляет отдельный opt-in operators profile для [первого tenant/admin](bootstrap.md). Он не входит в обычный up; API/worker не получают migrator credential. stack.py check проверяет настоящий CLI через Linux PTY и --help в runtime image, verify — изоляцию resolved profile.
+
 ```text
 pnpm check
 uv run --locked python scripts/lint_workflow.py

@@ -66,3 +66,5 @@ Pytest driver traceback может включать пароль в локаль
 В 1.3 head — 0003; audit RLS/privileges/atomicity включены в check:db. Alembic check сравнивает DDL моделей, а RLS/grants доказываются отдельными PostgreSQL tests. Downgrade 0003 удаляет audit history и проверяется только на новом disposable sandbox; существующие identity данные сохраняются. См. [audit](audit.md) и [приёмку 1.3](validation/step-1.3.md).
 
 Текущий head — 0004. Downgrade удаляет только RBAC configuration; accounts/directory/audit и authorization_version сохраняются. Проверять только на новом отдельном sandbox. Read/write locks и end-user rules — часть access service, а RLS — tenant defense in depth, не замена пользовательской авторизации. [Приёмка 1.4](validation/step-1.4.md).
+
+В 1.5 head и applied revisions не меняются. [Operator bootstrap](bootstrap.md) использует существующие таблицы, tenant transaction и migrator role; runtime grants прежние. Реальные DB tests проверяют atomic create/audit, конфликт повторов/concurrency и rollback при настоящем audit trigger fault. Отдельный downgrade для этого шага не требуется, поскольку DDL отсутствует.

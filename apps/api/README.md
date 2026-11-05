@@ -1,5 +1,7 @@
 **API workspace**
 
+В 1.5 добавлены auth/bootstrap и python -m app.bootstrap: новая организация/первый admin, скрытый TTY пароль, атомарный audit, conflict без overwrite. Opt-in operators profile использует migrator credential отдельно от runtime; schema head остаётся 0004, зависимости/OpenAPI прежние. [Инструкция](../../docs/bootstrap.md), [приёмка](../../docs/validation/step-1.5.md). Проверки: check:bootstrap offline, check:db/stack.py check на настоящем PostgreSQL и отдельный Linux PTY suite.
+
 В 1.4 добавлены auth/access/revision 0004: bank roles, branch/extra grants, coherent current authorization и audited versioned replace/deactivate с last-admin guard. [Access](../../docs/access.md), [приёмка](../../docs/validation/step-1.4.md). check:access — offline, check:db/container suite — реальные PostgreSQL invariants/races. Публичных adapters и login нет; OpenAPI прежний.
 
 В 1.3 добавлены audit_logs/revision 0003, строгие payloads и внутренний writer: success атомарен с caller transaction, denial коммитится отдельно. Runtime append-only и tenant RLS проверяются настоящим PostgreSQL. [Audit](../../docs/audit.md), [приёмка 1.3](../../docs/validation/step-1.3.md). pnpm check:audit — offline; check:db/container suite — DB. Публичных audit/identity producers и reader нет, OpenAPI не менялся.

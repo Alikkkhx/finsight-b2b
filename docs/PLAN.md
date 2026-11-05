@@ -2,7 +2,7 @@
 
 Рабочая база: [ТЗ v1.2](TECHNICAL_SPEC.md), [AGENTS](../AGENTS.md), [ADR](decisions/README.md). Ни одна строка плана не является самостоятельным разрешением к реализации. Для каждого шага нужны цель, критерии готовности, фактические проверки, исправления, отдельный commit и отчёт; затем остановка до подтверждения владельца.
 
-**Текущая граница.** Разрешён только шаг 1.4: tenant roles/grants/revision 0004, default-deny policy, coherent scope reader, audited replace/deactivate с version precondition и last-active-admin concurrency guard. [Access](access.md), [ADR-0019](decisions/0019-bank-access-control.md), [приёмка](validation/step-1.4.md). Login/JWT/cookies/bootstrap/HTTP/UI и банковская аналитика остаются отдельными шагами; завершение 1.4 не разрешает следующий.
+**Текущая граница.** Разрешён только шаг 1.5: operator CLI новой организации/первого администратора, безопасный ввод/Argon2id, атомарные rights/audit и защита от повторов/конкуренции. [Bootstrap](bootstrap.md), [ADR-0020](decisions/0020-operator-bootstrap.md), [приёмка](validation/step-1.5.md). Login/JWT/cookies/HTTP/UI и банковская аналитика остаются отдельными шагами; завершение 1.5 не разрешает следующий.
 
 | Шаг | Ограниченный результат | Приёмка своего объёма | Зависимость |
 |---|---|---|---|
@@ -19,6 +19,7 @@
 | 1.2 | Tenant-owned users/revision 0002, email normalization, Argon2id, safe projection | Real crypto/Unicode/input bounds; real DB tenant/owner/constraints/defaults; upgrade поверх 0001, свежая БД и отдельный rollback; code/contracts checks, commit/push/CI | 1.1 + явное указание владельца |
 | 1.3 | Tenant audit/revision 0003, typed writer, append-only runtime, metadata allowlist | Real PostgreSQL RLS/FK/grants/server fields, success atomicity и denial survival, bounded lock/pool errors, fresh upgrade/rollback с сохранением identity; checks, commit/push/CI | 1.2 + явное указание владельца |
 | 1.4 | Банковские роли/branch grants/extra permission, revision 0004 и внутренние access services | Independent role matrix; real PostgreSQL RLS/FK/grants, current scope/revoke, stale writes, audit rollback/denial, last-admin/read races, fresh rollback/re-upgrade; checks, commit/push/CI | 1.3 + явное указание владельца |
+| 1.5 | Operator-only bootstrap новой организации/первого admin, opt-in CLI/profile без новой миграции | Hidden TTY input, Argon2id, complete atomic state/audit, runtime denial, repeat/no overwrite, concurrent winner, actual audit fault rollback и PTY; checks, commit/push/CI | 1.4 + явное указание владельца |
 
 Это предварительные границы будущих шагов, не обещание выполнить их пачкой. В начале каждого уточняются файлы, совместимость и проверки; новый блокер может изменить разбиение с записью причины. Ранний health не утверждает готовность ещё не реализованных capabilities. Probe-задачи не подменяют бизнес-jobs Phase 2.
 

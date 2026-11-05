@@ -13,7 +13,9 @@
     "check:types": "tsc --project tsconfig.tools.json",
     "check:python": "uv run --locked ruff check . && uv run --locked ruff format --check .",
     "check:docs": "uv run --locked python docs/validation/check_documents.py",
-    "check:db": "uv run --locked pytest apps/api/tests/test_database.py apps/api/tests/test_tenant_database.py apps/api/tests/test_user_database.py apps/api/tests/test_audit_database.py apps/api/tests/test_access_database.py -q -W error",
+    "check:db": "uv run --locked pytest apps/api/tests/test_database.py apps/api/tests/test_tenant_database.py apps/api/tests/test_user_database.py apps/api/tests/test_audit_database.py apps/api/tests/test_access_database.py apps/api/tests/test_bootstrap_database.py -q -W error",
+    "bootstrap": "uv run --locked python scripts/bootstrap_organization.py",
+    "check:bootstrap": "uv run --locked pytest apps/api/tests/test_bootstrap.py -q -W error",
     "check:access": "uv run --locked pytest apps/api/tests/test_access.py -q -W error",
     "check:audit": "uv run --locked pytest apps/api/tests/test_audit.py -q -W error",
     "check:accounts": "uv run --locked pytest apps/api/tests/test_accounts.py -q -W error",
@@ -39,7 +41,7 @@
     "contracts:build": "pnpm --filter @finsight/contracts build",
     "contracts:smoke": "pnpm --filter @finsight/contracts test:live",
     "check:contracts": "pnpm contracts:check && pnpm contracts:build && pnpm --filter @finsight/contracts check:types && tsc -p packages/contracts/tests/tsconfig.json && pnpm --filter @finsight/contracts test",
-    "check": "pnpm run check:toolchain && pnpm run check:types && pnpm run check:python && pnpm run check:docs && pnpm run check:contracts && pnpm run check:web && pnpm run check:accounts && pnpm run check:audit && pnpm run check:access && pnpm run check:queue && pnpm run check:storage"
+    "check": "pnpm run check:toolchain && pnpm run check:types && pnpm run check:python && pnpm run check:docs && pnpm run check:contracts && pnpm run check:web && pnpm run check:accounts && pnpm run check:audit && pnpm run check:access && pnpm run check:bootstrap && pnpm run check:queue && pnpm run check:storage"
   },
   "devDependencies": {
     "@types/node": "24.19.2",

@@ -1,5 +1,11 @@
 **История изменений**
 
+**05.11.2026 — шаг 1.5, operator bootstrap**
+
+- Добавлены внутренний bootstrap service и интерактивный CLI для новой организации/первого Organization Admin: hidden TTY input, Argon2id и атомарный user.create/system audit.
+- Повторы/concurrency завершаются conflict без overwrite; runtime credentials/grants прежние, operators profile получает только migrator secret/database network. Новых dependencies/миграций нет, head=0004.
+- Добавлены offline/реальные PostgreSQL/PTY проверки, [ADR-0020](docs/decisions/0020-operator-bootstrap.md), [инструкция](docs/bootstrap.md), [приёмка](docs/validation/step-1.5.md). Login/сессии/UI и следующий шаг не вводятся.
+
 **05.11.2026 — шаг 1.4, внутренний bank access foundation**
 
 - Добавлены tenant roles/grants/revision 0004, fixed bank catalog без platform role, строгие assignment commands и независимая permission/scope policy.

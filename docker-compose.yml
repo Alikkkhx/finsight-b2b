@@ -20,6 +20,37 @@ x-runtime-secrets: &runtime-secrets
     target: storage_credentials
 
 services:
+  bootstrap:
+    profiles: [operators]
+    build:
+      context: .
+      dockerfile: infra/docker/backend.Dockerfile
+      target: runtime
+    image: finsight-backend:dev
+    entrypoint: [python, -m, app.bootstrap]
+    command: []
+    environment:
+      FINSIGHT_RUNTIME_PROFILE: compose
+      FINSIGHT_DB_HOST: postgres
+      FINSIGHT_DB_PORT: "5432"
+      FINSIGHT_DB_SECRET_DIR: /run/secrets/db
+    secrets:
+      - source: migrator_password
+        target: db/migrator-password
+    networks: [database]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    stdin_open: true
+    tty: true
+    read_only: true
+    tmpfs: ["/tmp:size=16777216,noexec,nosuid,nodev"]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 256m
+    cpus: 1
+    pids_limit: 64
+
   migrate:
     build:
       context: .

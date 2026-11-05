@@ -25,6 +25,7 @@ COPY apps/api/alembic.ini apps/api/alembic.ini
 COPY packages/contracts/openapi.json packages/contracts/openapi.json
 COPY scripts/init_local_queue.py scripts/init_local_queue.py
 COPY scripts/init_local_storage.py scripts/init_local_storage.py
+COPY scripts/bootstrap_organization.py scripts/stack.py scripts/
 ENV PATH="/opt/finsight/.venv/bin:${PATH}" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/opt/finsight/apps/api
 USER 10001:10001
 CMD ["python", "-m", "pytest", "apps/api/tests/integration/redis_queue.py", "-q", "-W", "error", "-p", "no:cacheprovider"]

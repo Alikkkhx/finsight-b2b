@@ -61,4 +61,6 @@
 
 Документация для возможной дипломной защиты создаётся вместе с работой: источники, ADR, схемы, формулы, reproducible commands, seed, эксперименты и ограничения. Не выдумывать benchmark, интервью, внедрение или академическую новизну. Помогать владельцу понимать реализацию; соблюдать фактические правила его учебного заведения, когда они предоставлены.
 
+В 1.5 [bootstrap](docs/bootstrap.md)/[ADR-0020](docs/decisions/0020-operator-bootstrap.md) разрешает только новый tenant и первого admin через явный operator CLI. Не добавлять upsert/promote/reset существующих пользователей, default credentials или startup seed. Пароль — скрытый TTY getpass дважды; никогда argv/env/file/pipe или вывод PHC. Создание rights/audit атомарно, conflict не изменяет старый tenant; runtime не получает migrator secret/grants. Head остаётся 0004. Проверять check:bootstrap, настоящий DB rollback/races и Linux PTY через stack check; тесты создают только очищаемые synthetic fixtures. Login/сессии/HTTP/UI остаются отдельными шагами. Завершить commit/push/успешным exact-HEAD CI и остановиться.
+
 Разрешение на один шаг не разрешает следующий. Проверять актуальное разрешение пользователя при каждом продолжении.
