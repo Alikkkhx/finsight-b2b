@@ -10,7 +10,8 @@
     "check:types": "next typegen && tsc --noEmit",
     "lint": "eslint . --max-warnings 0",
     "test": "node --test tests/*.test.ts",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:auth-e2e": "playwright test --config playwright.auth.config.ts"
   },
   "dependencies": {
     "@finsight/contracts": "workspace:*",

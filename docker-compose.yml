@@ -88,6 +88,8 @@ services:
     environment:
       <<: *runtime-env
       FINSIGHT_API_HOST: 0.0.0.0
+      FINSIGHT_AUTH_PUBLIC_ORIGIN: "http://127.0.0.1:${FINSIGHT_WEB_PORT:-3000}"
+      FINSIGHT_AUTH_INSECURE_LOCAL: "true"
       FINSIGHT_SESSION_KEY_FILE: /run/secrets/session-key
     secrets:
       - source: runtime_password
@@ -166,6 +168,7 @@ services:
       <<: *runtime-env
       FINSIGHT_ENVIRONMENT: test
       FINSIGHT_SESSION_KEY_FILE: /run/secrets/session-key
+      FINSIGHT_HTTP_TEST_ORIGIN: "http://127.0.0.1:${FINSIGHT_WEB_PORT:-3000}"
     secrets:
       - source: runtime_password
         target: db/runtime-password

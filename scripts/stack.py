@@ -126,6 +126,18 @@ def main():
                 "python",
                 "-m",
                 "pytest",
+                "apps/api/tests/integration/auth_http.py",
+                "-q",
+                "-W",
+                "error",
+                "-p",
+                "no:cacheprovider",
+            )
+            stack.suite(
+                "backend-check",
+                "python",
+                "-m",
+                "pytest",
                 "apps/api/tests/integration/bootstrap_terminal.py",
                 "-q",
                 "-W",

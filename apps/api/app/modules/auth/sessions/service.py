@@ -17,7 +17,12 @@ from app.modules.auth.access.service import AccessControlError, AccessDenied, cu
 from app.modules.auth.sessions import repository as repo
 from app.modules.auth.sessions.errors import SessionDenied, SessionError
 from app.modules.auth.sessions.models import AuthSession
-from app.modules.auth.sessions.schemas import AuthenticatedContext, SessionSubject, SessionTokens
+from app.modules.auth.sessions.schemas import (
+    AuthenticatedContext,
+    SessionBinding,
+    SessionSubject,
+    SessionTokens,
+)
 from app.modules.auth.sessions.tokens import (
     FAMILY_SECONDS,
     TokenCodec,
@@ -87,42 +92,67 @@ def create_session(engine: Engine, subject: SessionSubject, codec: TokenCodec) -
             raise SessionError()
         checked = SessionSubject.model_validate(subject.model_dump(mode="python", warnings=False))
         with tenant_transaction(scoped, checked.organization_id) as c:
-            _setup(c)
-            access = current_access(c, checked.organization_id, checked.user_id)
-            if access.authorization_version != checked.expected_authorization_version:
-                raise SessionDenied()
-            now, session = _now(c), uuid4()
-            expiry = now + timedelta(seconds=FAMILY_SECONDS)
-            c.execute(
-                insert(AuthSession).values(
-                    id=session,
-                    organization_id=checked.organization_id,
-                    user_id=checked.user_id,
-                    authorization_version=access.authorization_version,
-                    created_at=now,
-                    expires_at=expiry,
-                )
+            result = create_session_in_transaction(c, checked, codec)
+        return result
+    except SessionError:
+        raise
+    except AccessDenied:
+        raise SessionDenied() from None
+    except (
+        SQLAlchemyError,
+        AuditWriteError,
+        AccessControlError,
+        ValidationError,
+        ValueError,
+        TypeError,
+    ):
+        raise SessionError() from None
+
+
+def create_session_in_transaction(c, subject: SessionSubject, codec: TokenCodec) -> SessionTokens:
+    """Trusted credential caller owns commit. Never publish the pair before that commit."""
+    try:
+        if not isinstance(subject, SessionSubject) or not isinstance(codec, TokenCodec):
+            raise SessionError()
+        if not c.engine.hide_parameters or c.engine.echo:
+            raise SessionError()
+        checked = SessionSubject.model_validate(subject.model_dump(mode="python", warnings=False))
+        _setup(c)
+        access = current_access(c, checked.organization_id, checked.user_id)
+        if access.authorization_version != checked.expected_authorization_version:
+            raise SessionDenied()
+        now, session = _now(c), uuid4()
+        expiry = now + timedelta(seconds=FAMILY_SECONDS)
+        c.execute(
+            insert(AuthSession).values(
+                id=session,
+                organization_id=checked.organization_id,
+                user_id=checked.user_id,
+                authorization_version=access.authorization_version,
+                created_at=now,
+                expires_at=expiry,
             )
-            result = _pair(
-                c,
-                codec,
+        )
+        result = _pair(
+            c,
+            codec,
+            checked.organization_id,
+            checked.user_id,
+            session,
+            access.authorization_version,
+            now,
+            expiry,
+        )
+        record_success(
+            c,
+            _event(
                 checked.organization_id,
                 checked.user_id,
                 session,
-                access.authorization_version,
-                now,
-                expiry,
-            )
-            record_success(
-                c,
-                _event(
-                    checked.organization_id,
-                    checked.user_id,
-                    session,
-                    checked.request_id,
-                    "session.create",
-                ),
-            )
+                checked.request_id,
+                "session.create",
+            ),
+        )
         return result
     except SessionError:
         raise
@@ -152,6 +182,13 @@ def _refresh_mutation(engine, token, codec, *, logout):
         # Routing selects only credential candidates; no data/result/action before hash proof.
         with tenant_transaction(scoped, route.organization_id) as c:
             _setup(c)
+            candidate = repo.refresh_record(
+                c, route.organization_id, route.session_id, route.token_id
+            )
+            if candidate is None or not hmac.compare_digest(
+                candidate["secret_hash"], refresh_digest(token)
+            ):
+                raise SessionDenied()
             if not access_repo.lock_access_read(c, route.organization_id):
                 raise SessionError()
             repo.lock_session(c, route.session_id)
@@ -280,6 +317,42 @@ def rotate_session(engine: Engine, refresh_token: SecretStr, codec: TokenCodec) 
 def revoke_session(engine: Engine, refresh_token: SecretStr) -> bool:
     """A proven refresh credential can revoke its own family even after access JWT expiry."""
     return _refresh_mutation(engine, refresh_token, None, logout=True)
+
+
+def refresh_session_binding(engine: Engine, token: SecretStr) -> SessionBinding:
+    """Family proof for CSRF bootstrap only; consumed history is NOT access authorization.
+
+    This read never rotates/revokes credentials. POST refresh remains the reuse producer.
+    """
+    scoped = _engine(engine)
+    route = parse_refresh(token)
+    try:
+        with tenant_transaction(scoped, route.organization_id) as c:
+            _setup(c)
+            candidate = repo.refresh_record(
+                c, route.organization_id, route.session_id, route.token_id
+            )
+            if candidate is None or not hmac.compare_digest(
+                candidate["secret_hash"], refresh_digest(token)
+            ):
+                raise SessionDenied()
+            if not access_repo.lock_access_read(c, route.organization_id):
+                raise SessionError()
+            if not repo.lock_session(c, route.session_id, shared=True):
+                raise SessionError()
+            row = repo.session_record(c, route.organization_id, route.session_id)
+            if row is None or row["revoked_at"] is not None or _now(c) >= row["expires_at"]:
+                raise SessionDenied()
+            access = current_access(c, route.organization_id, row["user_id"])
+            if access.authorization_version != row["authorization_version"]:
+                raise SessionDenied()
+            return SessionBinding(route.organization_id, route.session_id, row["expires_at"])
+    except SessionError:
+        raise
+    except AccessDenied:
+        raise SessionDenied() from None
+    except SQLAlchemyError, AccessControlError, ValueError, TypeError:
+        raise SessionError() from None
 
 
 @contextmanager

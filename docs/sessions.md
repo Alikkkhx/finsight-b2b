@@ -1,6 +1,6 @@
 **Внутренний сервис сессий — шаг 1.6**
 
-Реализованы [service](../apps/api/app/modules/auth/sessions/service.py), [tokens](../apps/api/app/modules/auth/sessions/tokens.py), [models](../apps/api/app/modules/auth/sessions/models.py), [revision 0005](../apps/api/alembic/versions/0005_auth_sessions.py). Решение: [ADR-0021](decisions/0021-session-lifecycle.md), проверки: [1.6](validation/step-1.6.md). Это внутренняя основа: HTTP login/refresh/logout, password verification adapter, tenant lookup, cookies/CSRF/rate limiting и UI появятся отдельно.
+Реализованы [service](../apps/api/app/modules/auth/sessions/service.py), [tokens](../apps/api/app/modules/auth/sessions/tokens.py), [models](../apps/api/app/modules/auth/sessions/models.py), [revision 0005](../apps/api/alembic/versions/0005_auth_sessions.py). Решение: [ADR-0021](decisions/0021-session-lifecycle.md), проверки: [1.6](validation/step-1.6.md). Это внутренняя основа; в 1.7 подключён private [HTTP adapter](auth-http.md) с password verification, bounded tenant lookup, cookies/CSRF/rate limiting. Public UI остаётся отдельным шагом.
 
 **Интерфейсы.**
 
@@ -37,3 +37,5 @@ Applied 0001–0005 не переписывать. Downgrade 0005 отклоня
 **Проверки.** pnpm check:sessions — настоящая криптография и file/strict-input tests без БД. pnpm check:db и stack.py check включают PostgreSQL session suite с races, revoke/status/version/expiry, RLS/FK/privileges, actual audit trigger faults и pool cleanup. Прежние bootstrap PTY/queue/S3/HTTP/browser suites сохраняются. Исходящий LLM/network доступ для сессий не используется.
 
 При потерянном commit acknowledgement ошибка не доказывает rollback. Automatic retry refresh может законно вызвать reuse. Секреты нельзя логировать/класть в argv/URL/очередь; SecretStr/SecretBytes скрывают repr, но не очищают память. Полная web-аутентификация, CSRF и финальный Shannon scan не заявляются завершёнными этим шагом.
+
+Интеграция 1.7: create_session_in_transaction принимает уже открытую tenant connection с org lock, не коммитит отдельно и не выполняет preflight password validation. HTTP login вызывает её после Argon2id в той же transaction. create_session(engine,...) сохраняется для trusted internal callers. refresh_session_binding — read-only проверка настоящего refresh hash (включая consumed history) для CSRF bootstrap; не выдаёт access и не изменяет family. Реальное reuse revoke остаётся в POST refresh после CSRF.

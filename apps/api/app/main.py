@@ -12,6 +12,20 @@ from app.core.errors import RESPONSE_HEADERS, ErrorResponse, http_error, validat
 from app.core.logging import event
 from app.core.middleware import RequestContextMiddleware
 from app.health import health_resources, router
+from app.modules.auth.http.limiter import RateLimited
+from app.modules.auth.http.middleware import AuthTransportMiddleware
+from app.modules.auth.http.protocol import AuthProtocolError
+from app.modules.auth.http.resources import auth_resources
+from app.modules.auth.http.router import (
+    auth_denied,
+    auth_forbidden,
+    auth_limited,
+    auth_unavailable,
+)
+from app.modules.auth.http.router import (
+    router as auth_router,
+)
+from app.modules.auth.sessions.errors import SessionDenied, SessionError
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -22,6 +36,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         stack = ExitStack()
         try:
             resources = stack.enter_context(health_resources(settings))
+            authentication = stack.enter_context(auth_resources(settings))
         except OSError, ValueError:
             stack.close()
             event(
@@ -30,6 +45,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise ConfigurationError("API dependency credentials are missing or invalid") from None
         app.state.health_engine = resources.engine
         app.state.health_resources = resources
+        app.state.auth_resources = authentication
         event("api_started")
         try:
             yield
@@ -54,8 +70,30 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             },
         },
     )
+    app.add_middleware(AuthTransportMiddleware, settings=settings)
     app.add_middleware(RequestContextMiddleware)
+    app.state.settings = settings
     app.add_exception_handler(HTTPException, http_error)
     app.add_exception_handler(RequestValidationError, validation_error)
     app.include_router(router)
+    app.include_router(auth_router)
+    app.add_exception_handler(SessionDenied, auth_denied)
+    app.add_exception_handler(SessionError, auth_unavailable)
+    app.add_exception_handler(AuthProtocolError, auth_forbidden)
+    app.add_exception_handler(RateLimited, auth_limited)
+    base_openapi = app.openapi
+
+    def openapi():
+        schema = base_openapi()
+        schema.setdefault("components", {}).setdefault("securitySchemes", {})["SessionCookie"] = {
+            "type": "apiKey",
+            "in": "cookie",
+            "name": "__Host-finsight-access",
+            "description": (
+                "Secure HttpOnly session cookie. Explicit local HTTP demo uses finsight_access."
+            ),
+        }
+        return schema
+
+    app.openapi = openapi
     return app

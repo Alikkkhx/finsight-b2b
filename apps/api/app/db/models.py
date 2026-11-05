@@ -9,12 +9,15 @@ from app.modules.auth.access.models import (
     UserRole,
     UserScope,
 )
+from app.modules.auth.http.models import AuthRateBucket, AuthRoute
 from app.modules.auth.models import User
 from app.modules.auth.sessions.models import AuthSession, RefreshToken
 from app.modules.branches.models import Branch
 from app.modules.organizations.models import Organization
 
 __all__ = [
+    "AuthRoute",
+    "AuthRateBucket",
     "AuthSession",
     "AuditLog",
     "Branch",

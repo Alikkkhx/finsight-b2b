@@ -1,6 +1,6 @@
 **OpenAPI → TypeScript — шаг 0.5**
 
-Backend-модели и зарегистрированные маршруты FastAPI определяют контракт. Из них экспортируется [openapi.json](../../packages/contracts/openapi.json), затем генерируется [schema.ts](../../packages/contracts/src/generated/schema.ts). Пакет `@finsight/contracts` предоставляет эти типы и createFinSightClient на базе openapi-fetch. Пока существуют только GET /health/live и /health/ready; auth и финансовые DTO не регистрируются заранее. Решение: [ADR-0011](../decisions/0011-generated-api-contracts.md), проверки: [step-0.5](../validation/step-0.5.md).
+Backend-модели и зарегистрированные маршруты FastAPI определяют контракт. Из них экспортируется [openapi.json](../../packages/contracts/openapi.json), затем генерируется [schema.ts](../../packages/contracts/src/generated/schema.ts). Пакет `@finsight/contracts` предоставляет эти типы и createFinSightClient на базе openapi-fetch. Зарегистрированы health и пять auth операций 1.7 с strict DTO, cookie security и POST CSRF/Origin headers. Будущие финансовые DTO не регистрируются заранее. Решение pipeline: [ADR-0011](../decisions/0011-generated-api-contracts.md), foundation проверки: [step-0.5](../validation/step-0.5.md), текущая [HTTP auth](../auth-http.md).
 
 **Команды из корня checkout.** После установки по [development](../development.md):
 

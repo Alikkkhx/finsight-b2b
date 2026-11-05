@@ -33,12 +33,14 @@ def test_migration_head_and_no_schema_drift(engines):
     with engines["migrator"].connect() as connection:
         assert connection.scalars(
             text("SELECT version_num FROM migration.alembic_version")
-        ).all() == ["0005"]
+        ).all() == ["0006"]
         tables = connection.scalars(
             text("SELECT tablename FROM pg_tables WHERE schemaname='app'")
         ).all()
         assert sorted(tables) == [
             "audit_logs",
+            "auth_rate_limits",
+            "auth_routes",
             "auth_sessions",
             "branches",
             "organizations",

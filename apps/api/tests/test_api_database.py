@@ -28,6 +28,8 @@ def test_postgresql_probe_uses_runtime_role_and_preserves_schema(engines, probe_
             == before
             == [
                 "audit_logs",
+                "auth_rate_limits",
+                "auth_routes",
                 "auth_sessions",
                 "branches",
                 "organizations",

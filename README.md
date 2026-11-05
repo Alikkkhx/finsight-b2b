@@ -6,7 +6,7 @@ FinSight AI — рабочий инструмент сотрудника бан�
 
 Главный результат — воспроизводимое расследование, которое сотрудник может проверить и использовать при обсуждении дальнейших действий. Dashboard, AI-интерфейс и отчёты предоставляют разные способы работы с этим результатом.
 
-**Статус проекта: Phase 0 завершена; Phase 1 — шаг 1.6.** К identity/audit/RBAC/bootstrap добавлен внутренний сервис сессий: access JWT, refresh rotation, отзыв family и проверка актуального DB state. Revision 0005, tenant RLS, атомарный audit и отдельный signing key; [сессии](docs/sessions.md), [приёмка 1.6](docs/validation/step-1.6.md). HTTP login, cookies/CSRF, UI управления и банковская аналитика остаются следующими шагами. Остальные описанные ниже возможности — требования будущих фаз. Ограничения image audit сохраняются в журнале; готовность банковского пилота не заявлена. Репозиторий: Alikkkhx/finsight-b2b.
+**Статус проекта: Phase 0 завершена; Phase 1 — шаг 1.7.** К identity/audit/RBAC/bootstrap/session lifecycle добавлен backend HTTP: cookie login/csrf/refresh/logout/me, реальная Argon2id verification, signed session-bound CSRF и durable PostgreSQL rate limits. Revision 0006; [HTTP auth](docs/auth-http.md), [приёмка 1.7](docs/validation/step-1.7.md). API private; сайт пока показывает status shell. Public routing/форма входа, управление сотрудниками и банковская аналитика требуют следующих шагов. Остальные описанные ниже возможности — требования будущих фаз. Ограничения image audit сохраняются в журнале; готовность банковского пилота не заявлена. Репозиторий: Alikkkhx/finsight-b2b.
 
 Документация: [ТЗ v1.2](docs/TECHNICAL_SPEC.md) · [правила AGENTS](AGENTS.md) · [архитектура](docs/architecture/overview.md) · [ADR](docs/decisions/README.md) · [план шагов](docs/PLAN.md) · [трассировка требований](docs/requirements.md) · [проверки](docs/validation/README.md).
 
@@ -545,4 +545,4 @@ pnpm check
 9. Исправлять выявленные дефекты текущего шага и выполнять необходимые повторные проверки до завершения. Не обходить failing checks и не переходить дальше при блокирующей ошибке.
 10. Сохранять документацию, независимые контрольные расчёты и воспроизводимые результаты по шагам, чтобы реализацию можно было проверить и объяснить, в том числе на дипломной защите.
 
-Текущая разрешённая реализация ограничена **1.6: внутренний жизненный цикл сессий**. HTTP login/refresh/logout, cookies/CSRF и UI требуют следующего отдельного указания. Завершение: commit → push → успешный CI exact HEAD → отчёт и остановка.
+Текущая разрешённая реализация ограничена **1.7: backend HTTP-аутентификация**. Private API и реальный browser acceptance не означают, что на сайте уже есть форма входа. Публичная маршрутизация/доверенный client-IP boundary и UI требуют отдельного шага. Завершение: commit → push → успешный CI exact HEAD → отчёт и остановка.

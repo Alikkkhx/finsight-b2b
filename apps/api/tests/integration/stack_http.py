@@ -60,4 +60,12 @@ def test_served_schema_matches_generated_snapshot():
     assert status == 200
     snapshot = Path(__file__).resolve().parents[4] / "packages/contracts/openapi.json"
     assert schema == json.loads(snapshot.read_text())
-    assert set(schema["paths"]) == {"/health/live", "/health/ready"}
+    assert set(schema["paths"]) == {
+        "/health/live",
+        "/health/ready",
+        "/api/v1/auth/csrf",
+        "/api/v1/auth/login",
+        "/api/v1/auth/refresh",
+        "/api/v1/auth/logout",
+        "/api/v1/auth/me",
+    }

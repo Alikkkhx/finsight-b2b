@@ -50,6 +50,8 @@ jobs:
         run: uv run --locked python scripts/stack.py check --project finsight-ci
       - name: Install pinned Playwright browser
         run: pnpm --filter @finsight/web exec playwright install --with-deps chromium
+      - name: Real auth browser cookies and CSRF with ephemeral synthetic fixture
+        run: uv run --locked python scripts/verify_auth_browser.py --project finsight-ci
       - name: Real browser, dependency failures, recovery and isolation
         run: uv run --locked python scripts/verify_stack.py --project finsight-ci --browser
       - name: Dependency advisories

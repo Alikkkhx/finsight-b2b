@@ -39,3 +39,10 @@ class AuthenticatedContext:
     connection: Connection = field(repr=False)
     access: EffectiveAccess
     session_id: UUID
+
+
+@dataclass(frozen=True)
+class SessionBinding:
+    organization_id: UUID
+    session_id: UUID
+    expires_at: datetime

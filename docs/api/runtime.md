@@ -2,7 +2,7 @@
 
 **Текущий полный runtime 0.9:** [run](../run.md), [ADR-0015](../decisions/0015-compose-ci-readiness.md), [результаты](../validation/step-0.9.md). Ready требует PostgreSQL/Redis/S3; lifespan владеет всеми клиентами. В base Compose API не публикуется на host, web использует private api:8000. Команды host debug ниже сохраняют loopback и не заменяют полную интеграцию: для статуса ready нужны все три доступных сервиса и credential files.
 
-Реализован HTTP foundation: application factory, проверяемые настройки, lifespan, health probes, ошибки и безопасные JSON logs. Предметные modules/auth/analytics ещё не реализованы. Результаты: [step-0.4](../validation/step-0.4.md); решения: [ADR-0010](../decisions/0010-api-runtime.md).
+Реализованы HTTP/health foundation и private backend [аутентификация 1.7](../auth-http.md): login/csrf/refresh/logout/me, cookies/CSRF, credential verification и durable admission. Публичная маршрутизация сайта/форма и analytics отсутствуют. История foundation: [step-0.4](../validation/step-0.4.md); текущая [приёмка 1.7](../validation/step-1.7.md).
 
 Версии: FastAPI **0.162.0**, Pydantic **2.14.2**, pydantic-settings **2.16.2**, Uvicorn **0.54.0**. Для TestClient используется HTTPX2 **2.16.0**, как требует текущий поддерживаемый путь Starlette; разрешённая lockfile версия Starlette — **1.10.0**. Устанавливаются точные root/API manifests и uv.lock, без FastAPI/Uvicorn standard/all extras. [Lifespan](https://fastapi.tiangolo.com/advanced/events/), [обработка ошибок](https://fastapi.tiangolo.com/tutorial/handling-errors/), [Starlette TestClient](https://starlette.dev/testclient/).
 
@@ -39,7 +39,7 @@ Import app.main не читает credential files и не открывает с
 | GET /health/live | 200 `{"status":"alive"}`; не требует работающих data dependencies |
 | GET /health/ready | 200 `{"status":"ready","checks":{"postgresql":"up","redis":"up","s3":"up"}}` только после трёх успешных реальных probes |
 | GET /health/ready при отказе DB/Redis/S3 | 503 unified error, code DEPENDENCY_UNAVAILABLE; details содержит только неуспешные postgresql_unavailable/redis_unavailable/s3_unavailable |
-| GET /api/v1/openapi.json | JSON schema только существующих health endpoints и error models |
+| GET /api/v1/openapi.json | JSON schema реализованных health и пяти auth операций, DTO, POST CSRF/Origin и cookie security |
 | Неизвестный путь / неподдерживаемый метод | 404 NOT_FOUND / 405 METHOD_NOT_ALLOWED |
 | Request validation / неожиданная ошибка | 422 VALIDATION_ERROR / 500 INTERNAL_ERROR |
 
@@ -64,3 +64,5 @@ pnpm check
 ```
 
 check:api не требует работающих зависимостей: использует временные credential files и настоящий ASGI stack для ошибок/lifespan. check:db — 16 real PostgreSQL cases; check:api-db — узкая реальная SQL role probe/schema assertion. Полный backend набор требует выделенную dev/test БД; текущий поддерживаемый путь — `stack.py check`. Actual HTTP, тройной readiness и stop/recovery DB/Redis/S3/API проверяет `verify_stack.py` по run. Исторические проверки 0.4 сохранены в отдельном журнале и не заменяют текущую интеграцию.
+
+Auth settings: FINSIGHT_SESSION_KEY_FILE (file-only), FINSIGHT_AUTH_PUBLIC_ORIGIN (canonical exact origin), FINSIGHT_AUTH_INSECURE_LOCAL (false по умолчанию, true только loopback development/test). Private Compose задаёт явное HTTP исключение; подробные protocol limits/cookies/error/DB grants и проверка browser — [HTTP auth](../auth-http.md). Нельзя открывать private API или доверять X-Forwarded-For ради логина через frontend.

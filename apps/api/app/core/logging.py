@@ -7,6 +7,8 @@ from datetime import UTC, datetime
 from logging.config import dictConfig
 
 EVENTS = {
+    "authentication_denied",
+    "authentication_throttled",
     "http_request",
     "request_failed",
     "dependency_unavailable",

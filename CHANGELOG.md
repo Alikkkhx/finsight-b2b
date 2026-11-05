@@ -1,5 +1,11 @@
 **История изменений**
 
+**05.11.2026 — шаг 1.7, backend HTTP-аутентификация**
+
+- Добавлены private cookie login/csrf/refresh/logout/me, atomic Argon2id/session/audit, signed session-bound CSRF/exact Origin и strict bounded transport.
+- Revision 0006: private routing projection/durable HMAC rate budgets с узкими functions; прежние applied migrations/identity/session/audit сохранены.
+- Offline/real PostgreSQL/actual HTTP/browser acceptance, contracts и [ADR-0022](docs/decisions/0022-http-authentication.md), [инструкция](docs/auth-http.md), [приёмка](docs/validation/step-1.7.md). Public routing/форма и следующий шаг не вводятся.
+
 **05.11.2026 — шаг 1.6, внутренний session lifecycle**
 
 - Добавлены revision 0005/auth_sessions/refresh_tokens, FORCE RLS/composite FK, narrow grants и session audit catalog. Старые revisions/data не изменены.

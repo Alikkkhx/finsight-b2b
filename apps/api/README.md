@@ -1,5 +1,7 @@
 **API workspace**
 
+Текущий шаг 1.7: private auth/http с login/csrf/refresh/logout/me, реальной проверкой пароля, HttpOnly cookies, signed CSRF/exact Origin и durable rate budgets. Revision 0006; [инструкция](../../docs/auth-http.md), [приёмка](../../docs/validation/step-1.7.md). OpenAPI/client обновлены, dependency locks прежние. Public login UI и routing отсутствуют; ниже сохранена история foundation.
+
 В 1.5 добавлены auth/bootstrap и python -m app.bootstrap: новая организация/первый admin, скрытый TTY пароль, атомарный audit, conflict без overwrite. Opt-in operators profile использует migrator credential отдельно от runtime; schema head остаётся 0004, зависимости/OpenAPI прежние. [Инструкция](../../docs/bootstrap.md), [приёмка](../../docs/validation/step-1.5.md). Проверки: check:bootstrap offline, check:db/stack.py check на настоящем PostgreSQL и отдельный Linux PTY suite.
 
 В 1.4 добавлены auth/access/revision 0004: bank roles, branch/extra grants, coherent current authorization и audited versioned replace/deactivate с last-admin guard. [Access](../../docs/access.md), [приёмка](../../docs/validation/step-1.4.md). check:access — offline, check:db/container suite — реальные PostgreSQL invariants/races. Публичных adapters и login нет; OpenAPI прежний.

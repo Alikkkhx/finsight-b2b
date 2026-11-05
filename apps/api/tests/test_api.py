@@ -103,7 +103,7 @@ def test_wildcard_bind_requires_explicit_compose_profile():
 
 
 @pytest.mark.parametrize(
-    "path", ["/missing", "/docs", "/redoc", "/api/v1/auth/me", "/health/live/"]
+    "path", ["/missing", "/docs", "/redoc", "/api/v1/auth/unsupported", "/health/live/"]
 )
 def test_unknown_paths_have_safe_404(client, path):
     assert_error(client.get(path), 404, "NOT_FOUND")
@@ -215,11 +215,13 @@ def test_lifespan_closes_engine(settings, caplog):
     ]
 
 
-def test_openapi_describes_only_existing_health_contracts(settings):
+def test_openapi_describes_only_implemented_contracts(settings):
     app = create_app(settings)
     with TestClient(app) as client:
         schema = client.get("/api/v1/openapi.json").json()
-    assert set(schema["paths"]) == {"/health/live", "/health/ready"}
+    assert set(schema["paths"]) == {"/health/live", "/health/ready"} | {
+        f"/api/v1/auth/{name}" for name in ("csrf", "login", "refresh", "logout", "me")
+    }
     assert schema["paths"]["/health/ready"]["get"]["responses"]["503"]["content"][
         "application/json"
     ]["schema"] == {"$ref": "#/components/schemas/ErrorResponse"}

@@ -17,13 +17,15 @@ API = Path(__file__).resolve().parents[1]
 
 @pytest.fixture
 def probe_credentials(tmp_path):
+    key = tmp_path / "session-key"
+    key.write_text("ab" * 32, encoding="ascii")
     queue = tmp_path / "queue-password"
     queue.write_text("q" * 43, encoding="utf-8")
     storage = tmp_path / "storage.json"
     storage.write_text(
         json.dumps({"access_key": "a" * 32, "secret_key": "s" * 43}), encoding="utf-8"
     )
-    return {"queue_secret_file": queue, "s3_secret_file": storage}
+    return {"queue_secret_file": queue, "s3_secret_file": storage, "session_key_file": key}
 
 
 @pytest.fixture(scope="session")
