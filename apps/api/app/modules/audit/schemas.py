@@ -37,8 +37,16 @@ class AuditEvent(AuditPayload):
     actor_kind: Literal["user", "system", "anonymous"]
     actor_id: UUID | None = None
     branch_id: UUID | None = None
-    action: Literal["user.create", "user.update", "access.check"]
-    resource_type: Literal["user", "organization", "branch"]
+    action: Literal[
+        "user.create",
+        "user.update",
+        "access.check",
+        "session.create",
+        "session.refresh",
+        "session.revoke",
+        "session.reuse",
+    ]
+    resource_type: Literal["user", "organization", "branch", "session"]
     resource_id: UUID
     outcome: Literal["succeeded", "denied"]
     request_id: UUID
@@ -51,6 +59,15 @@ class AuditEvent(AuditPayload):
         if self.action == "access.check":
             if self.outcome != "denied" or self.metadata.reason_code is None:
                 raise ValueError("Access denial requires a reason code")
+        elif self.action.startswith("session."):
+            if (
+                self.outcome != "succeeded"
+                or self.resource_type != "session"
+                or self.actor_kind == "anonymous"
+                or self.branch_id is not None
+                or self.metadata != AuditMetadata()
+            ):
+                raise ValueError("Session event is inconsistent")
         elif (
             self.outcome != "succeeded"
             or self.resource_type != "user"

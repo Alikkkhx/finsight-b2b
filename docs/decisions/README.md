@@ -24,5 +24,6 @@ ADR-0001…0007 приняты в шаге 0.1 как рабочая база с
 | [0018](0018-tenant-audit-trail.md) | Append-only tenant audit, allowlisted payloads и atomic success / independent denial |
 | [0019](0019-bank-access-control.md) | Банковский RBAC/branch scope, coherent reads и serialized/versioned audited mutations |
 | [0020](0020-operator-bootstrap.md) | Operator-only bootstrap нового tenant/первого admin, скрытый ввод и атомарный аудит |
+| [0021](0021-session-lifecycle.md) | Internal session family/JWT/refresh, DB revocation и atomic audit |
 
 Нормативные детали: [ТЗ](../TECHNICAL_SPEC.md). Применимость решений и проверки: [requirements](../requirements.md). Шаги реализации: [PLAN](../PLAN.md).

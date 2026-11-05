@@ -15,10 +15,20 @@ METADATA_CHECK = """COALESCE(
             ('NOT_AUTHORIZED','NOT_AUTHENTICATED','INVALID_STATE','VALIDATION_FAILED')
     )), false)"""
 
+ACTION_CHECK = (
+    "action IN ('user.create','user.update','access.check','session.create',"
+    "'session.refresh','session.revoke','session.reuse')"
+)
+RESOURCE_CHECK = "resource_type IN ('user','organization','branch','session')"
+
 EVENT_CHECK = """COALESCE(
     (actor_kind = 'user' AND actor_id IS NOT NULL
         OR actor_kind IN ('system','anonymous') AND actor_id IS NULL)
     AND (action = 'access.check' AND outcome = 'denied' AND metadata ? 'reason_code'
         OR action IN ('user.create','user.update') AND outcome = 'succeeded'
             AND resource_type = 'user' AND actor_kind != 'anonymous'
-            AND NOT metadata ? 'reason_code'), false)"""
+            AND NOT metadata ? 'reason_code'
+        OR action IN ('session.create','session.refresh','session.revoke','session.reuse')
+            AND outcome = 'succeeded' AND resource_type = 'session'
+            AND actor_kind != 'anonymous' AND branch_id IS NULL
+            AND metadata = '{"changed_fields":[]}'::jsonb), false)"""

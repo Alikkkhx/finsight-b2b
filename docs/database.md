@@ -68,3 +68,5 @@ Pytest driver traceback может включать пароль в локаль
 Текущий head — 0004. Downgrade удаляет только RBAC configuration; accounts/directory/audit и authorization_version сохраняются. Проверять только на новом отдельном sandbox. Read/write locks и end-user rules — часть access service, а RLS — tenant defense in depth, не замена пользовательской авторизации. [Приёмка 1.4](validation/step-1.4.md).
 
 В 1.5 head и applied revisions не меняются. [Operator bootstrap](bootstrap.md) использует существующие таблицы, tenant transaction и migrator role; runtime grants прежние. Реальные DB tests проверяют atomic create/audit, конфликт повторов/concurrency и rollback при настоящем audit trigger fault. Отдельный downgrade для этого шага не требуется, поскольку DDL отсутствует.
+
+Текущий head с 1.6 — 0005: auth_sessions/refresh_tokens с FORCE RLS/composite FK, узкими UPDATE grants и session audit catalog. [Сессии](sessions.md), [приёмка](validation/step-1.6.md). Downgrade отказывается при непустых session tables или session audit независимо от RLS context; empty-session round-trip допустим только на отдельном disposable sandbox. Старые migrations/данные не переписываются.

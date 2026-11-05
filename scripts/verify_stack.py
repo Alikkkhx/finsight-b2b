@@ -88,6 +88,10 @@ def inspect(stack):
             assert not any("migrator" in mount or "postgres_password" in mount for mount in mounts)
         if service == "web":
             assert not any("secret" in mount for mount in mounts)
+        if service == "api":
+            assert "/run/secrets/session-key" in mounts
+        if service in ("worker", "web", "migrate"):
+            assert "/run/secrets/session-key" not in mounts
         if service == "migrate":
             assert item["State"]["ExitCode"] == 0 and item["State"]["Status"] == "exited"
     assert found == expected
@@ -96,6 +100,7 @@ def inspect(stack):
 def scan_logs(stack):
     values = [path.read_text().strip() for path in (ROOT / ".local/db").glob("*-password")]
     values += [(ROOT / ".local/queue/queue-password").read_text().strip()]
+    values += [(ROOT / ".local/auth/access-key").read_text().strip()]
     values += list(json.loads((ROOT / ".local/storage/credentials.json").read_text()).values())
     logs = stack.compose("logs", "--no-color", capture=True)
     assert not any(value in logs for value in values), "Credential material found in service logs"

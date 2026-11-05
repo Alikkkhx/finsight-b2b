@@ -1,6 +1,6 @@
 **Архитектура FinSight AI**
 
-Обновлено: 05.11.2026. Foundation 0.9 дополнен identity/audit/RBAC в 1.1–1.4: revisions 0001–0004, tenant RLS, account primitives, внутренние audit/access services и branch scope. В 1.5 добавлен operator-only CLI новой организации/первого admin, без расширения runtime grants и новой миграции. Public identity/business/audit adapters ещё не реализованы. Границы: [identity](../identity.md), [audit](../audit.md), [access](../access.md), [bootstrap](../bootstrap.md), приёмка: [1.5](../validation/step-1.5.md). Требования: [ТЗ v1.2](../TECHNICAL_SPEC.md), решения: [ADR](../decisions/README.md), запуск: [run](../run.md).
+Обновлено: 05.11.2026. Foundation/identity/access/bootstrap дополнены внутренними [сессиями](../sessions.md) в 1.6: revision 0005, JWT + retained refresh hashes, atomic revoke/rotation/audit и fresh scope под locks. Public HTTP login/cookies/CSRF и business adapters ещё не реализованы. [ТЗ v1.2](../TECHNICAL_SPEC.md), [ADR](../decisions/README.md), [приёмка 1.6](../validation/step-1.6.md), [run](../run.md).
 
 Два пользовательских результата: расследовать невыполнение плана выдач и объяснить наблюдаемое изменение числа/доли клиентов с DPD30+. Оба должны воспроизводиться из сохранённых версий без LLM. Сотрудник видит расчёты, источники и границы выводов; система не принимает кредитные решения.
 

@@ -1,5 +1,11 @@
 **История изменений**
 
+**05.11.2026 — шаг 1.6, внутренний session lifecycle**
+
+- Добавлены revision 0005/auth_sessions/refresh_tokens, FORCE RLS/composite FK, narrow grants и session audit catalog. Старые revisions/data не изменены.
+- Добавлены strict PyJWT 2.15.1/HS256 access, single-use hash-only refresh, absolute seven-day family, atomic reuse/revoke и fresh authorization context.
+- Private signing key/init/mounts, offline/real DB security tests, [ADR-0021](docs/decisions/0021-session-lifecycle.md), [сессии](docs/sessions.md), [приёмка](docs/validation/step-1.6.md). HTTP login/cookies/CSRF/UI остаются следующими шагами.
+
 **05.11.2026 — шаг 1.5, operator bootstrap**
 
 - Добавлены внутренний bootstrap service и интерактивный CLI для новой организации/первого Organization Admin: hidden TTY input, Argon2id и атомарный user.create/system audit.

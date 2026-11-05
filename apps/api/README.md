@@ -17,3 +17,5 @@
 В 0.5 добавлен offline exporter: `uv run --locked --directory apps/api python -m app.export_openapi`. Он не запускает lifespan и не читает runtime credentials; `pnpm contracts:generate` использует его для JSON/TypeScript, `pnpm contracts:check` проверяет drift без записи. Инструкции: [contracts](../../docs/api/contracts.md), результаты: [step-0.5](../../docs/validation/step-0.5.md).
 
 Storage 0.8: [private S3 adapter](../../docs/storage.md), offline/live suites и local diagnostics; пользовательские upload/download endpoints ещё не реализованы.
+
+В 1.6 добавлен auth/sessions/revision 0005: внутренний create/rotate/revoke и authenticated_transaction, PyJWT 2.15.1, retained refresh hashes и session audit. [Инструкция](../../docs/sessions.md), [приёмка](../../docs/validation/step-1.6.md). HTTP identity routes/OpenAPI не меняются; pnpm check:sessions — offline, check:db/stack — настоящий PostgreSQL.

@@ -16,7 +16,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.metadata import Base
-from app.modules.audit.policy import EVENT_CHECK, METADATA_CHECK
+from app.modules.audit.policy import ACTION_CHECK, EVENT_CHECK, METADATA_CHECK, RESOURCE_CHECK
 
 
 class AuditLog(Base):
@@ -33,12 +33,8 @@ class AuditLog(Base):
             name="fk_audit_logs_branch",
         ),
         CheckConstraint("actor_kind IN ('user','system','anonymous')", name="actor_kind_valid"),
-        CheckConstraint(
-            "action IN ('user.create','user.update','access.check')", name="action_valid"
-        ),
-        CheckConstraint(
-            "resource_type IN ('user','organization','branch')", name="resource_type_valid"
-        ),
+        CheckConstraint(ACTION_CHECK, name="action_valid"),
+        CheckConstraint(RESOURCE_CHECK, name="resource_type_valid"),
         CheckConstraint("outcome IN ('succeeded','denied')", name="outcome_valid"),
         CheckConstraint(METADATA_CHECK, name="metadata_safe"),
         CheckConstraint(EVENT_CHECK, name="event_consistent"),

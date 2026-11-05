@@ -58,6 +58,8 @@ def bootstrapped(engines):
         for result in created:
             with tenant_transaction(engines["migrator"], result.organization_id) as c:
                 for table in (
+                    "refresh_tokens",
+                    "auth_sessions",
                     "user_permissions",
                     "user_branch_grants",
                     "user_scope",
@@ -85,6 +87,18 @@ def pytest_runtest_makereport(item, call):
     directory = Path(os.environ.get("FINSIGHT_DB_SECRET_DIR", API.parents[1] / ".local/db"))
     if report.failed and report.longrepr:
         safe = str(report.longrepr)
+        key_file = Path(
+            os.environ.get("FINSIGHT_SESSION_KEY_FILE", API.parents[1] / ".local/auth/access-key")
+        )
+        if key_file.is_file():
+            try:
+                secret = key_file.read_text(encoding="ascii").strip()
+                if secret:
+                    safe = safe.replace(secret, "[REDACTED]")
+                    raw_key = bytes.fromhex(secret)
+                    safe = safe.replace(repr(raw_key), "[REDACTED]")
+            except OSError, ValueError:
+                pass
         storage_file = Path(
             os.environ.get(
                 "FINSIGHT_S3_SECRET_FILE", API.parents[1] / ".local/storage/credentials.json"

@@ -26,3 +26,5 @@ Metadata — только changed_fields (до шести уникальных �
 Unknown-organization/platform events, job IDs, multi-branch scopes, дополнительные actions, login success/failure, чтение/retention вводятся отдельными согласованными шагами и forward migrations.
 
 В 1.4 [access services](access.md) стали реальными внутренними producers user.update и access.check: assignment/deactivation и success audit атомарны, denial после rollback сохраняется отдельно. Публичные login/admin adapters остаются будущими. Metadata содержит field labels, не before/after ACL snapshots.
+
+В 1.6 catalog расширен session.create/refresh/revoke/reuse с resource=session и пустым metadata.changed_fields. Success/credential consumption/security revocation атомарны с event; достоверный session denial пишется после rollback. Payload не содержит token/hash/key. Unknown credential attempts требуют будущего HTTP/platform producer. [Sessions](sessions.md), [ADR-0021](decisions/0021-session-lifecycle.md); исторические rows не изменяются.

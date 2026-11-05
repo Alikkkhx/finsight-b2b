@@ -32,3 +32,5 @@ Session revoke, проверка version из JWT, публичные administra
 Branch scope общий для пользователя, не отдельный для каждой роли. `require_access` возвращает полную текущую allowed projection; будущий repository применяет к SQL именно проверенный запрошенный набор IDs, а не автоматически все разрешённые филиалы. AccessChange/AccessSubject — внутренние команды, не HTTP request bodies: actor/organization/request_id задаёт доверенный серверный adapter.
 
 Блокировки — PostgreSQL transaction advisory, а не row locks организаций: это сохраняет SELECT-only organizations. Namespace/key и collision boundary определены в ADR-0019. Bump version использует SQL compare-and-set; все будущие authorization-version writers должны соблюдать тот же tenant mutex.
+
+В 1.6 [authenticated_transaction](sessions.md) связывает fresh current_access с подтверждённой DB session/version и удерживает shared org/session locks. Context предназначен для работы на его connection, не для вложенного Engine-based replace/deactivate. Будущий HTTP management adapter обязан повторно обеспечить session auth в той же write transaction; голый actor UUID после preflight не достаточен.

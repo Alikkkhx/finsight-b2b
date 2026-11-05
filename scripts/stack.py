@@ -137,6 +137,16 @@ def main():
             stack.compose(
                 "--profile", "operators", "run", "--rm", "--no-deps", "-T", "bootstrap", "--help"
             )
+            stack.compose(
+                "exec",
+                "-T",
+                "api",
+                "python",
+                "-c",
+                "from app.modules.auth.sessions.config import load_codec; "
+                "assert len(load_codec().key.get_secret_value()) == 32; "
+                "print('Session signing key factory: loaded in API runtime')",
+            )
         else:
             stack.compose("stop")
     except Exception:

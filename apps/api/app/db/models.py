@@ -10,14 +10,17 @@ from app.modules.auth.access.models import (
     UserScope,
 )
 from app.modules.auth.models import User
+from app.modules.auth.sessions.models import AuthSession, RefreshToken
 from app.modules.branches.models import Branch
 from app.modules.organizations.models import Organization
 
 __all__ = [
+    "AuthSession",
     "AuditLog",
     "Branch",
     "Organization",
     "Role",
+    "RefreshToken",
     "User",
     "UserBranchGrant",
     "UserPermission",

@@ -88,7 +88,16 @@ services:
     environment:
       <<: *runtime-env
       FINSIGHT_API_HOST: 0.0.0.0
-    secrets: *runtime-secrets
+      FINSIGHT_SESSION_KEY_FILE: /run/secrets/session-key
+    secrets:
+      - source: runtime_password
+        target: db/runtime-password
+      - source: queue_password
+        target: queue-password
+      - source: storage_credentials
+        target: storage_credentials
+      - source: session_key
+        target: session-key
     networks: [backend, database, queue, storage]
     depends_on:
       migrate:
@@ -156,6 +165,7 @@ services:
     environment:
       <<: *runtime-env
       FINSIGHT_ENVIRONMENT: test
+      FINSIGHT_SESSION_KEY_FILE: /run/secrets/session-key
     secrets:
       - source: runtime_password
         target: db/runtime-password
@@ -165,6 +175,8 @@ services:
         target: queue-password
       - source: storage_credentials
         target: storage_credentials
+      - source: session_key
+        target: session-key
     networks: [backend, database, queue, storage]
     read_only: true
     tmpfs: ["/tmp:size=67108864,noexec,nosuid,nodev"]
@@ -387,6 +399,8 @@ volumes:
   postgres_data:
 
 secrets:
+  session_key:
+    file: ./.local/auth/access-key
   storage_config:
     file: ./.local/storage/s3.json
   storage_credentials:
