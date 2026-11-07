@@ -2,11 +2,17 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Activity } from "lucide-react";
+import { Activity, PanelsTopLeft } from "lucide-react";
 
 export function Navigation() {
   const path = usePathname();
-  return <nav aria-label="Основная навигация"><Link href="/" className="nav-link" aria-current={path === "/" ? "page" : undefined}>
-    <Activity size={18} strokeWidth={1.5} aria-hidden="true" />Состояние системы
-  </Link></nav>;
+  const workspace = path === "/workspace" || path === "/login";
+  return <nav className="nav-links" aria-label="Основная навигация">
+    <Link href="/" className="nav-link" aria-current={path === "/" ? "page" : undefined}>
+      <Activity size={18} strokeWidth={1.5} aria-hidden="true" />Состояние системы
+    </Link>
+    <Link href="/workspace" className="nav-link" aria-current={workspace ? "page" : undefined}>
+      <PanelsTopLeft size={18} strokeWidth={1.5} aria-hidden="true" />Рабочее пространство
+    </Link>
+  </nav>;
 }

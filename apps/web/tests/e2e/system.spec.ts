@@ -68,3 +68,12 @@ test("unknown pages return a usable 404", async ({ page }) => {
   await page.getByRole("link", { name: "На главную", exact: true }).click();
   await expect(page.getByRole("heading", { name: expected, level: 2 })).toBeVisible();
 });
+
+if (state === "api-down") {
+  test("workspace reports a real authentication API outage", async ({ page }) => {
+    await page.goto("/workspace");
+    await expect(page.getByRole("main").getByRole("alert")).toHaveText("Сервис входа недоступен. Попробуйте ещё раз");
+    await expect(page.getByRole("button", { name: "Проверить доступ снова" })).toBeVisible();
+    await expect(page).toHaveURL(/\/workspace$/);
+  });
+}

@@ -26,3 +26,5 @@
 Каждый будущий отчёт содержит цель/границы, requirement IDs, изменённые файлы, точные команды, фактические результаты, исправленные дефекты и ограничения. Ссылка на commit даётся в отчёте задачи; commit, содержащий запись, также определяется через git history. Не указывать выдуманный SHA или непроведённый тест.
 
 [Шаг 1.7 — backend HTTP-аутентификация](step-1.7.md): credential/session atomicity, cookies/CSRF/Origin, durable limits, private routing projection, real PostgreSQL/HTTP/browser и migration round-trip.
+
+[Шаг 1.8 — вход через сайт](step-1.8.md) включает edge, проверку доверенного IP, рабочее пространство и браузерную приёмку.

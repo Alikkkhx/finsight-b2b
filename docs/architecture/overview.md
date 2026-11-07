@@ -1,6 +1,6 @@
 **Архитектура FinSight AI**
 
-Обновлено: 05.11.2026. В 1.7 реализован private [HTTP auth](../auth-http.md) поверх session lifecycle: cookie login/csrf/refresh/logout/me, signed CSRF/exact Origin, credential/session transaction, durable admission и revision 0006. Public frontend routing/форма и business adapters ещё не реализованы. [ТЗ v1.2](../TECHNICAL_SPEC.md), [ADR](../decisions/README.md), [приёмка 1.7](../validation/step-1.7.md), [run](../run.md).
+Обновлено 07.11.2026. Шаг 1.8 подключает сайт к готовому HTTP auth через HAProxy. Edge принимает loopback запросы сайта, передаёт пять auth путей в FastAPI и устанавливает доверенный IP для durable admission. Workspace запрашивает текущую роль и организацию у backend. [ТЗ v1.2](../TECHNICAL_SPEC.md) · [ADR-0023](../decisions/0023-web-auth-edge.md) · [Приёмка 1.8](../validation/step-1.8.md) · [Запуск](../run.md).
 
 Два пользовательских результата: расследовать невыполнение плана выдач и объяснить наблюдаемое изменение числа/доли клиентов с DPD30+. Оба должны воспроизводиться из сохранённых версий без LLM. Сотрудник видит расчёты, источники и границы выводов; система не принимает кредитные решения.
 

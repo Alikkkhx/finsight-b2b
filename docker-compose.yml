@@ -90,6 +90,7 @@ services:
       FINSIGHT_API_HOST: 0.0.0.0
       FINSIGHT_AUTH_PUBLIC_ORIGIN: "http://127.0.0.1:${FINSIGHT_WEB_PORT:-3000}"
       FINSIGHT_AUTH_INSECURE_LOCAL: "true"
+      FINSIGHT_AUTH_EDGE_PEER: auth-edge
       FINSIGHT_SESSION_KEY_FILE: /run/secrets/session-key
     secrets:
       - source: runtime_password
@@ -132,12 +133,7 @@ services:
     environment:
       FINSIGHT_RUNTIME_PROFILE: compose
       FINSIGHT_API_URL: http://api:8000
-    networks: [edge, backend]
-    ports:
-      - target: 3000
-        published: "${FINSIGHT_WEB_PORT:-3000}"
-        host_ip: 127.0.0.1
-        protocol: tcp
+    networks: [backend]
     depends_on:
       api:
         condition: service_healthy
@@ -152,6 +148,36 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     mem_limit: 512m
+    cpus: 1
+    pids_limit: 64
+    init: true
+
+  auth-edge:
+    image: haproxy:3.2.26-alpine@sha256:5893840576071e6217cd52ebdcc14f454c6f7a631056fa6f4e0f40d3cac4215b
+    user: haproxy
+    environment:
+      FINSIGHT_SITE_AUTHORITY: "127.0.0.1:${FINSIGHT_WEB_PORT:-3000}"
+    networks: [edge, backend]
+    ports:
+      - target: 3000
+        published: "${FINSIGHT_WEB_PORT:-3000}"
+        host_ip: 127.0.0.1
+        protocol: tcp
+    volumes:
+      - ./infra/docker/edge/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    depends_on:
+      web:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD-SHELL, 'wget -q -O /dev/null -T 3 --header="Host: $${FINSIGHT_SITE_AUTHORITY}" http://127.0.0.1:3000/login']
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    read_only: true
+    tmpfs: ["/tmp:size=1048576,noexec,nosuid,nodev"]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 64m
     cpus: 1
     pids_limit: 64
     init: true

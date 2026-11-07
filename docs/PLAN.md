@@ -2,7 +2,7 @@
 
 Рабочая база: [ТЗ v1.2](TECHNICAL_SPEC.md), [AGENTS](../AGENTS.md), [ADR](decisions/README.md). Ни одна строка плана не является самостоятельным разрешением к реализации. Для каждого шага нужны цель, критерии готовности, фактические проверки, исправления, отдельный commit и отчёт; затем остановка до подтверждения владельца.
 
-**Текущая граница.** Разрешён только шаг 1.7: backend cookie login/csrf/refresh/logout/me, atomic password/session/audit, durable rate limits и revision 0006. [HTTP auth](auth-http.md), [ADR-0022](decisions/0022-http-authentication.md), [приёмка](validation/step-1.7.md). API остаётся private; public routing/форма, управление сотрудниками и банковская аналитика требуют отдельных следующих шагов. Завершение 1.7 не разрешает следующий.
+**Текущая граница.** Шаг 1.8 подключает форму входа и защищённое рабочее пространство к готовым auth endpoints через адрес сайта. [ADR-0023](decisions/0023-web-auth-edge.md), [приёмка](validation/step-1.8.md). Управление сотрудниками и банковская аналитика входят в будущие шаги. Завершение 1.8 не разрешает следующий.
 
 | Шаг | Ограниченный результат | Приёмка своего объёма | Зависимость |
 |---|---|---|---|
@@ -22,10 +22,11 @@
 | 1.5 | Operator-only bootstrap новой организации/первого admin, opt-in CLI/profile без новой миграции | Hidden TTY input, Argon2id, complete atomic state/audit, runtime denial, repeat/no overwrite, concurrent winner, actual audit fault rollback и PTY; checks, commit/push/CI | 1.4 + явное указание владельца |
 | 1.6 | Internal session lifecycle/revision 0005, JWT/refresh, atomic audit и file signing key | Real JWT/input/file tests; real PG RLS/FK/grants, expiry/status/version/reuse/races/audit rollback/pool, fresh migration guards/round-trip; commit/push/CI | 1.5 + явное указание владельца |
 | 1.7 | Backend HTTP auth: cookie login/csrf/refresh/logout/me, private routing projection и durable limits/revision 0006 | Offline protocol; real PostgreSQL credentials/locks/audit/limits/privacy; actual HTTP/browser cookies/CSRF/reuse; migration backfill/round-trip; contracts/checks/commit/push/CI | 1.6 + явное указание владельца |
+| 1.8 | Вход через сайт, рабочее пространство и доверенный edge | Реальные браузерные login, refresh из двух вкладок, отзыв и выход, отказ API, проверка IP и сети, commit/push/CI | 1.7 + явное указание владельца |
 
 Это предварительные границы будущих шагов, не обещание выполнить их пачкой. В начале каждого уточняются файлы, совместимость и проверки; новый блокер может изменить разбиение с записью причины. Ранний health не утверждает готовность ещё не реализованных capabilities. Probe-задачи не подменяют бизнес-jobs Phase 2.
 
-Контекст перед следующим шагом, 05.11.2026: [разбор материала о Kompra](KOMPRA_PRODUCT_CONTEXT.md). При будущей декомпозиции учитывать запуск зарегистрированного расследования без промпта (Phase 3–4), непрерывную связь quality/data/formula/run/evidence/report (Phase 2–6) и передачу продукта другому инженеру (Phase 7/коммерческая приёмка). Расширение отраслей, connectors, Excel-export, RAG и alerts — отдельные кандидаты с зависимостями и критериями, не добавленные шаги текущей реализации. Подготовка этого контекста не начинает шаг 1.8.
+Продуктовый контекст 05.11.2026 сохранён в [разборе материала о Kompra](KOMPRA_PRODUCT_CONTEXT.md). При будущей декомпозиции учитывать запуск зарегистрированного расследования без промпта (Phase 3–4), связь quality/data/formula/run/evidence/report (Phase 2–6) и передачу продукта другому инженеру (Phase 7 и коммерческая приёмка). Расширение отраслей, connectors, Excel export, RAG и alerts требуют отдельных критериев и согласования.
 
 | Фаза | Объём после отдельного разбиения на шаги | Критерий результата |
 |---|---|---|

@@ -52,12 +52,16 @@ def inspect(stack):
     assert provision["secrets"] == [
         {"source": "migrator_password", "target": "db/migrator-password"}
     ]
-    for service in ("api", "worker", "web"):
+    for service in ("api", "worker", "web", "auth-edge"):
         assert operator["services"][service] == default["services"][service]
+    assert set(default["services"]["web"]["networks"]) == {"backend"}
+    assert set(default["services"]["auth-edge"]["networks"]) == {"backend", "edge"}
+    assert default["networks"]["backend"]["internal"]
     ids = stack.compose("ps", "-aq", capture=True).split()
     containers = json.loads(stack.output("inspect", *ids))
     expected = {
         "web",
+        "auth-edge",
         "api",
         "worker",
         "migrate",
@@ -73,12 +77,20 @@ def inspect(stack):
             continue
         found.add(service)
         bindings = item["HostConfig"]["PortBindings"] or {}
-        if service == "web":
+        if service == "auth-edge":
             assert set(bindings) == {"3000/tcp"}
             assert all(port["HostIp"] == "127.0.0.1" for port in bindings["3000/tcp"])
         else:
             assert not bindings, "Sensitive service port published"
-        if service in ("api", "worker", "migrate", "web", "storage-core", "storage-s3"):
+        if service in (
+            "api",
+            "worker",
+            "migrate",
+            "web",
+            "auth-edge",
+            "storage-core",
+            "storage-s3",
+        ):
             assert item["Config"]["User"] not in ("", "root", "0")
             assert item["HostConfig"]["ReadonlyRootfs"] is True
             assert item["HostConfig"]["CapDrop"] == ["ALL"]
@@ -86,7 +98,7 @@ def inspect(stack):
         if service in ("api", "worker"):
             assert "/run/secrets/db/runtime-password" in mounts
             assert not any("migrator" in mount or "postgres_password" in mount for mount in mounts)
-        if service == "web":
+        if service in ("web", "auth-edge"):
             assert not any("secret" in mount for mount in mounts)
         if service == "api":
             assert "/run/secrets/session-key" in mounts

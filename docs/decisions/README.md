@@ -29,3 +29,5 @@ ADR-0001…0007 приняты в шаге 0.1 как рабочая база с
 Нормативные детали: [ТЗ](../TECHNICAL_SPEC.md). Применимость решений и проверки: [requirements](../requirements.md). Шаги реализации: [PLAN](../PLAN.md).
 
 [0022 — HTTP-аутентификация backend, signed CSRF и durable admission](0022-http-authentication.md).
+
+[0023 — вход через адрес сайта и доверенная граница edge](0023-web-auth-edge.md).

@@ -2,6 +2,7 @@
 
 import asyncio
 import re
+import socket
 from time import monotonic
 
 from starlette.concurrency import run_in_threadpool
@@ -17,6 +18,29 @@ PATHS = {
     f"/api/v1/auth/{name}": ("GET" if name in ("csrf", "me") else "POST")
     for name in ("csrf", "login", "refresh", "logout", "me")
 }
+
+
+async def admission_address(scope, values, settings):
+    peer = (scope.get("client") or (None, 0))[0]
+    claimed = values.get(b"x-finsight-client-ip", [])
+    if not claimed:
+        return client_address(peer)
+    if len(claimed) != 1 or settings.auth_edge_peer is None:
+        raise AuthProtocolError()
+    address = client_address(claimed[0])
+    try:
+        endpoints = await asyncio.wait_for(
+            asyncio.get_running_loop().getaddrinfo(
+                settings.auth_edge_peer, None, family=socket.AF_INET, type=socket.SOCK_STREAM
+            ),
+            timeout=1,
+        )
+    except OSError, TimeoutError:
+        raise SessionError() from None
+    # This is the exact IPv4 TCP peer on the owned Docker backend network.
+    if {endpoint[4][0] for endpoint in endpoints} != {peer}:
+        raise AuthProtocolError()
+    return address
 
 
 class AuthTransportMiddleware:
@@ -91,7 +115,7 @@ class AuthTransportMiddleware:
             if len(csrf_headers) > 1 or csrf_headers and len(csrf_headers[0]) > 256:
                 raise AuthProtocolError()
             scope["state"]["csrf_header"] = csrf_headers[0] if csrf_headers else ""
-            peer = client_address((scope.get("client") or (None, 0))[0])
+            peer = await admission_address(scope, values, self.settings)
             kind = path.rsplit("/", 1)[-1] + "_ip"
             resources = scope["app"].state.auth_resources
             await run_in_threadpool(resources.limiter.consume, kind, peer)

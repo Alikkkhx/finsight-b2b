@@ -44,6 +44,7 @@ class Settings(DatabaseSettings, QueueSettings, StorageSettings):
     session_key_file: Path = Field(default=Path(".local/auth/access-key"), repr=False)
     auth_public_origin: str = Field(default="https://localhost:3000", repr=False)
     auth_insecure_local: bool = False
+    auth_edge_peer: Literal["auth-edge"] | None = None
     # Wildcard binding exists only inside the explicit private Compose profile.
     api_host: Literal["127.0.0.1", "::1", "0.0.0.0"] = "127.0.0.1"
     api_port: int = Field(default=8000, ge=1, le=65535)
@@ -53,6 +54,8 @@ class Settings(DatabaseSettings, QueueSettings, StorageSettings):
     def private_bind(self):
         if self.api_host == "0.0.0.0" and self.runtime_profile != "compose":
             raise ValueError("Wildcard API bind requires the private Compose profile")
+        if self.auth_edge_peer is not None and self.runtime_profile != "compose":
+            raise ValueError("Authentication edge requires the private Compose profile")
         from app.modules.auth.http.protocol import canonical_origin
 
         canonical_origin(self.auth_public_origin, insecure=self.auth_insecure_local)
