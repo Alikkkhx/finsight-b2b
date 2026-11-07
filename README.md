@@ -28,7 +28,7 @@ Web: Next.js **16.4.3**, React/React DOM **19.3.1**, Tailwind **4.3.3**, Lucide 
 
 Очередь: Redis server **8.10.3**, Celery **5.6.3**, Kombu **5.6.2**, redis-py **6.4.0**. Worker работает в Linux-контейнере с Python 3.14.10 и тем же backend-кодом; файлы секретов вне Git, Redis ACL и JSON-only transport, bounded tasks и result TTL. Настройка и реальные проверки: [queue](docs/queue.md). Durable business jobs/outbox остаются Phase 2.
 
-Файлы: SeaweedFS **4.52**, boto3/botocore **1.43.123**, private bucket и bounded streaming adapter с SHA-256/conditional Put. HAProxy **3.2.26-alpine** пересылает только S3 TCP; служебные SeaweedFS interfaces остаются на loopback. Images закреплены digest, host ports отсутствуют. Настройка, проверки и ограничения: [storage](docs/storage.md). Business uploads/downloads и проверка ownership по БД появятся в своих фазах.
+Файлы обслуживает SeaweedFS **4.52** с исправлением x/net **0.62.0**. Python adapter использует boto3/botocore **1.43.123**, приватный bucket и потоковую передачу с SHA-256 и conditional Put. Отдельный HAProxy **3.2.26-alpine** соединяет внутренние сервисы с S3 TCP. [Настройка и проверки хранилища](docs/storage.md).
 
 **Общий запуск.** `uv run --locked python scripts/stack.py up` создаёт отсутствующие secrets и поднимает весь foundation; интерфейс — http://127.0.0.1:3000. Публикуется только web loopback port, API/DB/Redis/S3 остаются внутренними. Полные команды, Windows/WSL, tests, failure/recovery и CI: [run](docs/run.md). Ready проверяет PostgreSQL/Redis/S3; worker проверяет реальную очередь отдельно.
 

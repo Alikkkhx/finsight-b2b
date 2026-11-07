@@ -215,7 +215,10 @@ services:
     pids_limit: 64
 
   storage-core:
-    image: chrislusf/seaweedfs:4.52@sha256:57877e32bb90073b37dc109b438ba66e84fd5ed9ced5f5c04f56444ef243ce59
+    build:
+      context: .
+      dockerfile: infra/docker/seaweedfs.Dockerfile
+    image: finsight-seaweedfs:4.52-xnet.0.62.0
     user: seaweed
     command:
       - mini
