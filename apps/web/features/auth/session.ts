@@ -15,6 +15,8 @@ class AuthError extends Error {
 async function request(path: string, options: RequestInit = {}) {
   const response = await fetch(api + path, {
     ...options,
+    // Bound session reads independently of the gateway's mutation timeout.
+    ...(options.method === undefined ? { signal: AbortSignal.timeout(4_000) } : {}),
     cache: "no-store",
     credentials: "same-origin",
     redirect: "error",

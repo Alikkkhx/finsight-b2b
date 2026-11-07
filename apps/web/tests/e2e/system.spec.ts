@@ -71,8 +71,11 @@ test("unknown pages return a usable 404", async ({ page }) => {
 
 if (state === "api-down") {
   test("workspace reports a real authentication API outage", async ({ page }) => {
+    const attempted = page.waitForRequest("**/api/v1/auth/me");
     await page.goto("/workspace");
-    await expect(page.getByRole("main").getByRole("alert")).toHaveText("Сервис входа недоступен. Попробуйте ещё раз");
+    await attempted;
+    await expect(page.getByRole("main").getByRole("alert"))
+      .toHaveText("Сервис входа недоступен. Попробуйте ещё раз", { timeout: 7_000 });
     await expect(page.getByRole("button", { name: "Проверить доступ снова" })).toBeVisible();
     await expect(page).toHaveURL(/\/workspace$/);
   });

@@ -88,3 +88,19 @@ test("real site login, cross-tab refresh, revocation and logout", async ({ page,
   await page.goto("/workspace");
   await expect(page).toHaveURL(/\/login$/);
 });
+
+test("workspace stops waiting for a stalled session read", async ({ page }) => {
+  const stalled = Promise.withResolvers<void>();
+  await page.route("**/api/v1/auth/me", async route => {
+    await stalled.promise;
+    await route.abort().catch(() => {});
+  });
+  try {
+    await Promise.all([page.waitForRequest("**/api/v1/auth/me"), page.goto("/workspace")]);
+    await expect(page.getByRole("main").getByRole("alert"))
+      .toHaveText("Сервис входа недоступен. Попробуйте ещё раз", { timeout: 7_000 });
+    await expect(page).toHaveURL(/\/workspace$/);
+  } finally {
+    stalled.resolve();
+  }
+});
