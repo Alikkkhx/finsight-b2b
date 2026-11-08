@@ -46,6 +46,8 @@ jobs:
           git diff --exit-code
       - name: Start fresh private stack
         run: uv run --locked python scripts/stack.py up --project finsight-ci
+      - name: Release intermediate build cache on the hosted runner
+        run: docker builder prune --all --force
       - name: Real PostgreSQL, Redis, S3 and HTTP suites
         run: uv run --locked python scripts/stack.py check --project finsight-ci
       - name: Install pinned Playwright browser
