@@ -25,8 +25,17 @@ async function checkConsumer() {
     // @ts-expect-error Errors have no health-check payload.
     error.checks;
   }
+  const staff = await client.GET("/api/v1/users", { params: { query: { limit: 25 } } });
+  const employee = staff.data?.items[0];
+  if (employee) {
+    const version: string = employee.authorization_version;
+    const branches: string[] = employee.assignment.branch_ids;
+    void [version, branches];
+    // @ts-expect-error The directory does not return credentials.
+    employee.password;
+  }
   // @ts-expect-error The API does not implement this path.
-  await client.GET("/api/v1/users");
+  await client.GET("/api/v1/branches");
   // @ts-expect-error The API does not accept POST on liveness.
   await client.POST("/health/live");
   // @ts-expect-error This operation does not accept a request body.

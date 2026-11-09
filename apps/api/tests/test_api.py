@@ -219,10 +219,26 @@ def test_openapi_describes_only_implemented_contracts(settings):
     app = create_app(settings)
     with TestClient(app) as client:
         schema = client.get("/api/v1/openapi.json").json()
-    assert set(schema["paths"]) == {"/health/live", "/health/ready"} | {
-        f"/api/v1/auth/{name}" for name in ("csrf", "login", "refresh", "logout", "me")
-    }
+    assert set(schema["paths"]) == {
+        "/health/live",
+        "/health/ready",
+        "/api/v1/users",
+        "/api/v1/users/{user_id}/access",
+        "/api/v1/users/{user_id}/deactivate",
+    } | {f"/api/v1/auth/{name}" for name in ("csrf", "login", "refresh", "logout", "me")}
     assert schema["paths"]["/health/ready"]["get"]["responses"]["503"]["content"][
         "application/json"
     ]["schema"] == {"$ref": "#/components/schemas/ErrorResponse"}
+    for operation, method in (("access", "put"), ("deactivate", "post")):
+        item = schema["paths"]["/api/v1/users/{user_id}/" + operation][method]
+        assert item["security"] == [{"SessionCookie": []}]
+        assert item["responses"]["404"]["content"]["application/json"]["schema"] == {
+            "$ref": "#/components/schemas/ErrorResponse"
+        }
+        headers = {
+            param["name"]: param["required"]
+            for param in item["parameters"]
+            if param["in"] == "header"
+        }
+        assert headers == {"Origin": True, "X-CSRF-Token": True}
     assert "HTTPValidationError" not in schema["components"]["schemas"]

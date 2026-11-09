@@ -9,8 +9,9 @@ from app.db.connection import database_engine
 from app.db.tenant import tenant_transaction
 from app.modules.auth.bootstrap.schemas import BootstrapSpec
 from app.modules.auth.bootstrap.service import bootstrap_organization
+from app.modules.branches.models import Branch
 from pydantic import SecretStr
-from sqlalchemy import text
+from sqlalchemy import insert, text
 
 
 def create_fixture():
@@ -27,9 +28,24 @@ def create_fixture():
             ),
             SecretStr(password),
         )
+        branch_id = uuid4()
+        try:
+            with tenant_transaction(engine, bank.organization_id) as c:
+                c.execute(
+                    insert(Branch).values(
+                        id=branch_id,
+                        organization_id=bank.organization_id,
+                        branch_code="17",
+                        name="Synthetic auth acceptance branch",
+                    )
+                )
+        except Exception:
+            remove_fixture(str(bank.organization_id), slug)
+            raise
         return {
             "organization_id": str(bank.organization_id),
             "organization_slug": slug,
+            "branch_id": str(branch_id),
             "email": "smoke@example.com",
             "password": password,
         }

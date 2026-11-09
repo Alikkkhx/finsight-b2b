@@ -127,6 +127,7 @@ def main():
                 "-m",
                 "pytest",
                 "apps/api/tests/integration/auth_http.py",
+                "apps/api/tests/integration/staff_http.py",
                 "-q",
                 "-W",
                 "error",

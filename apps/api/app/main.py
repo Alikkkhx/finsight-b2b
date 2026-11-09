@@ -25,6 +25,7 @@ from app.modules.auth.http.router import (
 from app.modules.auth.http.router import (
     router as auth_router,
 )
+from app.modules.auth.http.staff_router import router as staff_router
 from app.modules.auth.sessions.errors import SessionDenied, SessionError
 
 
@@ -77,6 +78,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_exception_handler(RequestValidationError, validation_error)
     app.include_router(router)
     app.include_router(auth_router)
+    app.include_router(staff_router)
     app.add_exception_handler(SessionDenied, auth_denied)
     app.add_exception_handler(SessionError, auth_unavailable)
     app.add_exception_handler(AuthProtocolError, auth_forbidden)

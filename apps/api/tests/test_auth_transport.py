@@ -9,7 +9,17 @@ from app.core.config import Settings
 from app.modules.auth.http.middleware import AuthTransportMiddleware
 
 
-def exchange(monkeypatch, headers, chunks, times=None):
+def exchange(
+    monkeypatch,
+    headers,
+    chunks,
+    times=None,
+    *,
+    method="POST",
+    path="/api/v1/auth/login",
+    query=b"",
+    origin=b"https://bank.example",
+):
     messages, consumed = [], []
     if times:
         clock = iter(times)
@@ -33,13 +43,14 @@ def exchange(monkeypatch, headers, chunks, times=None):
 
     scope = {
         "type": "http",
-        "method": "POST",
-        "path": "/api/v1/auth/login",
+        "method": method,
+        "path": path,
         "scheme": "https",
-        "query_string": b"",
+        "query_string": query,
         "client": ("198.51.100.27", 1000),
         "state": {"request_id": str(uuid4())},
-        "headers": [(b"origin", b"https://bank.example"), (b"content-type", b"application/json")]
+        "headers": ([(b"origin", origin)] if origin is not None else [])
+        + [(b"content-type", b"application/json")]
         + headers,
         "app": SimpleNamespace(
             state=SimpleNamespace(auth_resources=SimpleNamespace(limiter=Admission()))
@@ -88,3 +99,49 @@ def test_chunked_body_is_bounded_without_trusting_content_length(monkeypatch):
         ],
     )
     assert status == 413 and reads == 1
+
+
+def test_staff_put_requires_origin_even_for_noncanonical_private_path(monkeypatch):
+    status, reads = exchange(
+        monkeypatch,
+        [],
+        [],
+        method="PUT",
+        path=f"/api/v1/users/{uuid4().hex}/access",
+        origin=None,
+    )
+    assert status == 403 and reads == 0
+
+
+@pytest.mark.parametrize(
+    ("query", "expected"),
+    [
+        (b"limit=25&after=12345678-1234-1234-1234-123456789abc", 204),
+        (b"limit=25&limit=100", 400),
+        (b"limit=25&organization_id=other", 400),
+        (b"after=" + b"x" * 256, 400),
+    ],
+)
+def test_staff_list_query_is_bounded_and_allowlisted(monkeypatch, query, expected):
+    status, _ = exchange(
+        monkeypatch,
+        [],
+        [{"type": "http.request", "body": b"", "more_body": False}],
+        method="GET",
+        path="/api/v1/users",
+        query=query,
+        origin=None,
+    )
+    assert status == expected
+
+
+@pytest.mark.parametrize(("size", "expected"), [(65536, 204), (65537, 413)])
+def test_staff_write_has_bounded_json_before_decode(monkeypatch, size, expected):
+    status, reads = exchange(
+        monkeypatch,
+        [],
+        [{"type": "http.request", "body": b"x" * size, "more_body": False}],
+        method="PUT",
+        path=f"/api/v1/users/{uuid4()}/access",
+    )
+    assert status == expected and reads == 1

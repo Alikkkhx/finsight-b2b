@@ -3,6 +3,12 @@
 import time
 from dataclasses import dataclass
 
+from pydantic import SecretStr
+from starlette.requests import Request
+
+from app.modules.auth.http.protocol import protected_cookie
+from app.modules.auth.sessions.errors import SessionDenied
+
 
 @dataclass(frozen=True)
 class CookieNames:
@@ -14,6 +20,14 @@ class CookieNames:
 def cookie_names(settings) -> CookieNames:
     prefix = "finsight_" if settings.auth_insecure_local else "__Host-finsight-"
     return CookieNames(prefix + "access", prefix + "refresh", prefix + "csrf")
+
+
+def access_cookie(request: Request) -> SecretStr:
+    names = cookie_names(request.app.state.settings)
+    value = request.state.auth_cookies.get(names.access)
+    if value is None:
+        raise SessionDenied()
+    return protected_cookie(value)
 
 
 def set_cookie(response, settings, name, value, deadline, *, http_only):

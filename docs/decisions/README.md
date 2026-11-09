@@ -31,3 +31,5 @@ ADR-0001…0007 приняты в шаге 0.1 как рабочая база с
 [0022 — HTTP-аутентификация backend, signed CSRF и durable admission](0022-http-authentication.md).
 
 [0023 — вход через адрес сайта и доверенная граница edge](0023-web-auth-edge.md).
+
+[0024 — API управления сотрудниками организации](0024-staff-management-api.md).

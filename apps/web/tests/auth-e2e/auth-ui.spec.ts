@@ -1,5 +1,7 @@
+import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
+import type { components } from "@finsight/contracts";
 import { expect, test, type Page } from "@playwright/test";
 
 const site = new URL(process.env.FINSIGHT_WEB_URL ?? "");
@@ -9,23 +11,28 @@ if (site.protocol !== "http:" || site.hostname !== "127.0.0.1" || !site.port ||
 }
 test.use({ baseURL: site.origin });
 
-test("real site login, cross-tab refresh, revocation and logout", async ({ page, context }) => {
+type Credentials = components["schemas"]["LoginRequest"];
+type AuthFixture = Credentials & { organization_id: string; branch_id: string };
+
+function readFixture(): AuthFixture {
   const path = process.env.FINSIGHT_AUTH_FIXTURE;
   if (!path) throw new Error("Owned synthetic fixture required");
-  const fixture: { organization_slug: string; email: string; password: string; organization_id: string } =
-    JSON.parse(readFileSync(path, "utf8"));
+  return JSON.parse(readFileSync(path, "utf8"));
+}
 
-  async function submitLogin(target: Page, password: string) {
-    // Keep synthetic credential values out of Playwright action logs.
-    await target.evaluate(({ org, email, password }) => {
-      const input = (id: string) => document.getElementById(id) as HTMLInputElement;
-      input("organization").value = org;
-      input("email").value = email;
-      input("password").value = password;
-    }, { org: fixture.organization_slug, email: fixture.email, password });
-    await target.getByRole("button", { name: "Войти", exact: true }).click();
-  }
+async function submitLogin(target: Page, { organization_slug, email, password }: Credentials) {
+  // Keep synthetic credential values out of Playwright action logs.
+  await target.evaluate(({ organization_slug, email, password }) => {
+    const input = (id: string) => document.getElementById(id) as HTMLInputElement;
+    input("organization").value = organization_slug;
+    input("email").value = email;
+    input("password").value = password;
+  }, { organization_slug, email, password });
+  await target.getByRole("button", { name: "Войти", exact: true }).click();
+}
 
+test("real site login, cross-tab refresh, revocation and logout", async ({ page, context }) => {
+  const fixture = readFixture();
   const role = "Администратор организации";
   await page.goto("/workspace");
   await expect(page).toHaveURL(/\/login$/);
@@ -34,9 +41,9 @@ test("real site login, cross-tab refresh, revocation and logout", async ({ page,
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
   expect(axe.violations).toEqual([]);
-  await submitLogin(page, "incorrect synthetic password");
+  await submitLogin(page, { ...fixture, password: "incorrect synthetic password" });
   await expect(page.getByRole("main").getByRole("alert")).toHaveText("Проверьте код организации, email и пароль");
-  await submitLogin(page, fixture.password);
+  await submitLogin(page, fixture);
   await expect(page).toHaveURL(/\/workspace$/);
   await expect(page.getByText(role, { exact: true })).toBeVisible();
   await expect(page.getByText(fixture.organization_id, { exact: true })).toBeVisible();
@@ -77,7 +84,7 @@ test("real site login, cross-tab refresh, revocation and logout", async ({ page,
   await page.reload();
   await expect(page).toHaveURL(/\/login$/);
   await other.close();
-  await submitLogin(page, fixture.password);
+  await submitLogin(page, fixture);
   await expect(page.getByText(role, { exact: true })).toBeVisible();
   const secondTab = await context.newPage();
   await secondTab.goto("/workspace");
@@ -87,6 +94,70 @@ test("real site login, cross-tab refresh, revocation and logout", async ({ page,
   await expect(secondTab).toHaveURL(/\/login$/);
   await page.goto("/workspace");
   await expect(page).toHaveURL(/\/login$/);
+});
+
+test("administrator creates an analyst who signs in with the assigned branch", async ({ page, browser }) => {
+  const fixture = readFixture();
+  await page.goto("/login");
+  await submitLogin(page, fixture);
+  await expect(page.getByText("Администратор организации", { exact: true })).toBeVisible();
+
+  const analyst = {
+    organization_slug: fixture.organization_slug,
+    email: `analyst-${randomBytes(8).toString("hex")}@example.com`,
+    password: randomBytes(32).toString("base64url"),
+  };
+  const created = await page.evaluate(async (input: components["schemas"]["CreateStaffRequest"]) => {
+    const csrf = await fetch("/api/v1/auth/csrf", { cache: "no-store", redirect: "error" });
+    if (!csrf.ok) throw new Error("Could not obtain staff CSRF token");
+    const { csrf_token }: components["schemas"]["CsrfResponse"] = await csrf.json();
+    const response = await fetch("/api/v1/users", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf_token },
+      body: JSON.stringify(input),
+      redirect: "error",
+    });
+    const member: components["schemas"]["StaffMemberResponse"] | null =
+      response.ok ? await response.json() : null;
+    return { status: response.status, id: member?.id };
+  }, {
+    email: analyst.email,
+    password: analyst.password,
+    assignment: {
+      roles: ["bank_analyst"],
+      scope_mode: "assigned",
+      branch_ids: [fixture.branch_id],
+      permissions: [],
+    },
+  } satisfies components["schemas"]["CreateStaffRequest"]);
+  expect(created.status).toBe(201);
+  expect(created.id).toBeTruthy();
+
+  const analystContext = await browser.newContext({ baseURL: site.origin });
+  try {
+    const analystPage = await analystContext.newPage();
+    await analystPage.goto("/login");
+    await submitLogin(analystPage, analyst);
+    await expect(analystPage).toHaveURL(/\/workspace$/);
+    await expect(analystPage.getByText("Банковский аналитик", { exact: true })).toBeVisible();
+    const session = await analystPage.evaluate(async () => {
+      const response = await fetch("/api/v1/auth/me", { cache: "no-store", redirect: "error" });
+      const identity: components["schemas"]["IdentityResponse"] | null =
+        response.ok ? await response.json() : null;
+      return { status: response.status, identity };
+    });
+    expect(session).toMatchObject({
+      status: 200,
+      identity: {
+        organization_id: fixture.organization_id,
+        user_id: created.id,
+        roles: ["bank_analyst"],
+        branch_ids: [fixture.branch_id],
+      },
+    });
+  } finally {
+    await analystContext.close();
+  }
 });
 
 test("workspace stops waiting for a stalled session read", async ({ page }) => {

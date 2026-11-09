@@ -356,11 +356,14 @@ def refresh_session_binding(engine: Engine, token: SecretStr) -> SessionBinding:
 
 
 @contextmanager
-def authenticated_transaction(engine: Engine, access_token: SecretStr, codec: TokenCodec):
+def authenticated_transaction(
+    engine: Engine, access_token: SecretStr, codec: TokenCodec, *, write_access=False
+):
     """Yield a fresh scope and connection; both locks live until caller transaction ends.
 
     Never retain the projection across transactions. Caller operation exceptions roll back
     normally; only authentication failures are handled here, not arbitrary business denials.
+    Access writers acquire the exclusive organization lock before the session lock.
     """
     scoped = _engine(engine)
     if not isinstance(codec, TokenCodec):
@@ -372,7 +375,10 @@ def authenticated_transaction(engine: Engine, access_token: SecretStr, codec: To
     try:
         with tenant_transaction(scoped, claims.organization_id) as c:
             _setup(c)
-            if not access_repo.lock_access_read(c, claims.organization_id):
+            lock = (
+                access_repo.try_lock_access_write if write_access else access_repo.lock_access_read
+            )
+            if not lock(c, claims.organization_id):
                 raise SessionError()
             if not repo.lock_session(c, claims.session_id, shared=True):
                 raise SessionError()

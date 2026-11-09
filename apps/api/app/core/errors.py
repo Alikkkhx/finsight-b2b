@@ -49,6 +49,7 @@ async def http_error(request: Request, exc: HTTPException) -> JSONResponse:
         403: ("FORBIDDEN", "Access denied."),
         404: ("NOT_FOUND", "Resource not found."),
         405: ("METHOD_NOT_ALLOWED", "Method not allowed."),
+        409: ("CONFLICT", "Request conflicts with the current state."),
         429: ("RATE_LIMITED", "Too many requests."),
     }.get(exc.status_code, ("HTTP_ERROR", "Request could not be completed."))
     # Preserve only protocol headers needed by current framework responses.

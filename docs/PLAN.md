@@ -2,7 +2,7 @@
 
 Рабочая база: [ТЗ v1.2](TECHNICAL_SPEC.md), [AGENTS](../AGENTS.md), [ADR](decisions/README.md). Ни одна строка плана не является самостоятельным разрешением к реализации. Для каждого шага нужны цель, критерии готовности, фактические проверки, исправления, отдельный commit и отчёт; затем остановка до подтверждения владельца.
 
-**Текущая граница.** Шаг 1.8 подключает форму входа и защищённое рабочее пространство к готовым auth endpoints через адрес сайта. [ADR-0023](decisions/0023-web-auth-edge.md), [приёмка](validation/step-1.8.md). Управление сотрудниками и банковская аналитика входят в будущие шаги. Завершение 1.8 не разрешает следующий.
+**Текущая граница.** Шаг 1.9 добавляет API управления сотрудниками организации. Объём включает список, создание, замену прав и блокировку. Экран управления сотрудниками выделяется в отдельный шаг. Завершение 1.9 не разрешает следующий. [ADR-0024](decisions/0024-staff-management-api.md) · [Приёмка](validation/step-1.9.md).
 
 | Шаг | Ограниченный результат | Приёмка своего объёма | Зависимость |
 |---|---|---|---|
@@ -23,6 +23,7 @@
 | 1.6 | Internal session lifecycle/revision 0005, JWT/refresh, atomic audit и file signing key | Real JWT/input/file tests; real PG RLS/FK/grants, expiry/status/version/reuse/races/audit rollback/pool, fresh migration guards/round-trip; commit/push/CI | 1.5 + явное указание владельца |
 | 1.7 | Backend HTTP auth: cookie login/csrf/refresh/logout/me, private routing projection и durable limits/revision 0006 | Offline protocol; real PostgreSQL credentials/locks/audit/limits/privacy; actual HTTP/browser cookies/CSRF/reuse; migration backfill/round-trip; contracts/checks/commit/push/CI | 1.6 + явное указание владельца |
 | 1.8 | Вход через сайт, рабочее пространство и доверенный edge | Реальные браузерные login, refresh из двух вкладок, отзыв и выход, отказ API, проверка IP и сети, commit/push/CI | 1.7 + явное указание владельца |
+| 1.9 | API списка, создания, замены прав и блокировки сотрудников организации | Реальные PostgreSQL и HTTP. Вход созданного аналитика, tenant/branch scope, CSRF, last admin, отзыв сессий, конкуренция и откат аудита. Контракты, commit/push/CI | 1.8 + явное указание владельца |
 
 Это предварительные границы будущих шагов, не обещание выполнить их пачкой. В начале каждого уточняются файлы, совместимость и проверки; новый блокер может изменить разбиение с записью причины. Ранний health не утверждает готовность ещё не реализованных capabilities. Probe-задачи не подменяют бизнес-jobs Phase 2.
 

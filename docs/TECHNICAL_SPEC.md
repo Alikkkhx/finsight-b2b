@@ -394,7 +394,7 @@ Customer tools: get_customer_risk_summary, analyze_delinquency_transitions, comp
 | Область | Endpoints |
 |---|---|
 | Auth | POST /auth/login, /auth/refresh, /auth/logout; GET /auth/me; POST /auth/activate. |
-| Admin | GET /organizations/current; GET/POST /users; PATCH /users/{id}; PUT /users/{id}/roles; PUT /users/{id}/branch-grants; PUT /users/{id}/permissions; GET/POST /branches; PATCH /branches/{id}; GET/POST /products и /channels. Все записи ограничены разрешёнными ролями. |
+| Admin | Шаг 1.9 реализует GET/POST /users, PUT /users/{id}/access и POST /users/{id}/deactivate. Одна замена назначения меняет роли, филиалы и дополнительные разрешения с проверкой версии. Дальнейшие операции справочников включают GET /organizations/current, GET/POST /branches, PATCH /branches/{id}, GET/POST /products и /channels. [API сотрудников](api/staff.md). |
 | Uploads | POST /datasets/uploads; GET /datasets и /datasets/{id}; GET /datasets/{id}/preview; PUT /datasets/{id}/mapping; POST /datasets/{id}/validate; POST /datasets/{id}/import; GET /datasets/{id}/status и /quality. Повторная версия файла создаёт новый version_id. |
 | Releases | POST /data-releases; PUT /data-releases/{id}/inputs; POST /data-releases/{id}/validate; POST /data-releases/{id}/publish; GET /data-releases/{id}. Inputs редактируются только до validation и публикации. |
 | Plans | GET /kpis/definitions; GET/POST /kpi-targets; POST /kpi-targets/{id}/approve. Изменение утверждённого плана — новая версия. |

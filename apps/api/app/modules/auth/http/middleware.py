@@ -3,7 +3,9 @@
 import asyncio
 import re
 import socket
+from dataclasses import dataclass
 from time import monotonic
+from urllib.parse import parse_qsl
 
 from starlette.concurrency import run_in_threadpool
 
@@ -14,10 +16,57 @@ from app.modules.auth.http.limiter import RateLimited
 from app.modules.auth.http.protocol import AuthProtocolError, client_address
 from app.modules.auth.sessions.errors import SessionError
 
-PATHS = {
-    f"/api/v1/auth/{name}": ("GET" if name in ("csrf", "me") else "POST")
-    for name in ("csrf", "login", "refresh", "logout", "me")
+
+@dataclass(frozen=True)
+class RoutePolicy:
+    bucket: str
+    json_limit: int = 0
+    query_keys: frozenset[str] = frozenset()
+
+
+ROUTES = {
+    ("GET", "/api/v1/auth/csrf"): RoutePolicy("csrf_ip"),
+    ("GET", "/api/v1/auth/me"): RoutePolicy("me_ip"),
+    ("POST", "/api/v1/auth/login"): RoutePolicy("login_ip", json_limit=8192),
+    ("POST", "/api/v1/auth/refresh"): RoutePolicy("refresh_ip"),
+    ("POST", "/api/v1/auth/logout"): RoutePolicy("logout_ip"),
+    ("GET", "/api/v1/users"): RoutePolicy("me_ip", query_keys=frozenset({"limit", "after"})),
+    ("POST", "/api/v1/users"): RoutePolicy("me_ip", json_limit=65536),
 }
+STAFF_ITEM = re.compile(r"/api/v1/users/[^/]+/(access|deactivate)")
+STAFF_WRITES = {
+    ("PUT", "access"): RoutePolicy("me_ip", json_limit=65536),
+    ("POST", "deactivate"): RoutePolicy("me_ip", json_limit=8192),
+}
+
+
+def route_policy(method: str, path: str) -> RoutePolicy | None:
+    policy = ROUTES.get((method, path))
+    if policy is not None:
+        return policy
+    # Guard every parameter spelling accepted by the API router, including invalid UUIDs.
+    match = STAFF_ITEM.fullmatch(path)
+    return STAFF_WRITES.get((method, match[1])) if match is not None else None
+
+
+def check_query(query: bytes, allowed: frozenset[str]) -> None:
+    if not query:
+        return
+    if not allowed or len(query) > 256:
+        raise AuthProtocolError()
+    try:
+        pairs = parse_qsl(
+            query.decode("ascii"),
+            keep_blank_values=True,
+            strict_parsing=True,
+            max_num_fields=len(allowed),
+            errors="strict",
+        )
+    except ValueError:
+        raise AuthProtocolError() from None
+    keys = {key for key, _ in pairs}
+    if len(keys) != len(pairs) or not keys <= allowed:
+        raise AuthProtocolError()
 
 
 async def admission_address(scope, values, settings):
@@ -48,8 +97,12 @@ class AuthTransportMiddleware:
         self.app, self.settings = app, settings
 
     async def __call__(self, scope, receive, send):
-        path = scope.get("path")
-        if scope["type"] != "http" or path not in PATHS or scope["method"] != PATHS[path]:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        method = scope["method"]
+        policy = route_policy(method, scope["path"])
+        if policy is None:
             await self.app(scope, receive, send)
             return
 
@@ -76,7 +129,8 @@ class AuthTransportMiddleware:
         for key, value in scope.get("headers", []):
             values.setdefault(key.lower(), []).append(value.decode("latin1"))
         try:
-            if scope.get("query_string") or b"authorization" in values:
+            check_query(scope.get("query_string", b""), policy.query_keys)
+            if b"authorization" in values:
                 raise AuthProtocolError()
             if not self.settings.auth_insecure_local and scope.get("scheme") != "https":
                 await respond(403, "FORBIDDEN", "Access denied.")
@@ -86,7 +140,7 @@ class AuthTransportMiddleware:
                 len(origins) > 1
                 or origins
                 and origins[0] != self.settings.auth_public_origin
-                or scope["method"] == "POST"
+                or method != "GET"
                 and not origins
                 or values.get(b"sec-fetch-site") == ["cross-site"]
             ):
@@ -116,9 +170,8 @@ class AuthTransportMiddleware:
                 raise AuthProtocolError()
             scope["state"]["csrf_header"] = csrf_headers[0] if csrf_headers else ""
             peer = await admission_address(scope, values, self.settings)
-            kind = path.rsplit("/", 1)[-1] + "_ip"
             resources = scope["app"].state.auth_resources
-            await run_in_threadpool(resources.limiter.consume, kind, peer)
+            await run_in_threadpool(resources.limiter.consume, policy.bucket, peer)
             lengths = values.get(b"content-length", [])
             if (
                 len(values.get(b"content-type", [])) > 1
@@ -129,11 +182,11 @@ class AuthTransportMiddleware:
             if (
                 len(lengths) > 1
                 or lengths
-                and (not lengths[0].isascii() or not lengths[0].isdigit())
+                and (len(lengths[0]) > 10 or not lengths[0].isascii() or not lengths[0].isdigit())
             ):
                 raise AuthProtocolError()
             declared = int(lengths[0]) if lengths else None
-            maximum = 8192 if path.endswith("/login") else 0
+            maximum = policy.json_limit
             if declared is not None and declared > maximum:
                 await respond(
                     413,
@@ -143,7 +196,7 @@ class AuthTransportMiddleware:
                 )
                 return
             if (
-                path.endswith("/login")
+                maximum
                 and values.get(b"content-type", [""])[0].split(";")[0].strip().lower()
                 != "application/json"
             ):

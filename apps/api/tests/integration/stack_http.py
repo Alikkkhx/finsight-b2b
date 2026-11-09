@@ -68,4 +68,7 @@ def test_served_schema_matches_generated_snapshot():
         "/api/v1/auth/refresh",
         "/api/v1/auth/logout",
         "/api/v1/auth/me",
+        "/api/v1/users",
+        "/api/v1/users/{user_id}/access",
+        "/api/v1/users/{user_id}/deactivate",
     }

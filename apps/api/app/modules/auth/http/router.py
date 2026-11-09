@@ -7,7 +7,7 @@ from fastapi import APIRouter, Request
 from starlette.responses import JSONResponse
 
 from app.core.errors import RESPONSE_HEADERS, ErrorResponse, error_response
-from app.modules.auth.http.cookies import clear_cookies, cookie_names, set_cookie
+from app.modules.auth.http.cookies import access_cookie, clear_cookies, cookie_names, set_cookie
 from app.modules.auth.http.protocol import AuthProtocolError, CsrfBinding, protected_cookie
 from app.modules.auth.http.schemas import AuthResponse, CsrfResponse, IdentityResponse, LoginRequest
 from app.modules.auth.http.service import login
@@ -29,7 +29,8 @@ router = APIRouter(
     },
 )
 
-POST_GUARD = {
+SESSION_SECURITY = {"security": [{"SessionCookie": []}]}
+MUTATION_HEADERS = {
     "parameters": [
         {
             "name": "X-CSRF-Token",
@@ -143,7 +144,7 @@ def csrf(request: Request):
     "/login",
     response_model=AuthResponse,
     operation_id="loginWithPassword",
-    openapi_extra=POST_GUARD,
+    openapi_extra=MUTATION_HEADERS,
 )
 def password_login(payload: LoginRequest, request: Request):
     _check_csrf(request, login_request=True)
@@ -157,7 +158,7 @@ def password_login(payload: LoginRequest, request: Request):
     "/refresh",
     response_model=AuthResponse,
     operation_id="refreshAuthSession",
-    openapi_extra=POST_GUARD,
+    openapi_extra=MUTATION_HEADERS,
 )
 def refresh(request: Request):
     _check_csrf(request)
@@ -171,7 +172,7 @@ def refresh(request: Request):
     "/logout",
     response_model=AuthResponse,
     operation_id="logoutAuthSession",
-    openapi_extra=POST_GUARD,
+    openapi_extra=MUTATION_HEADERS,
 )
 def logout(request: Request):
     names = cookie_names(_settings(request))
@@ -191,14 +192,11 @@ def logout(request: Request):
     "/me",
     response_model=IdentityResponse,
     operation_id="getAuthenticatedIdentity",
-    openapi_extra={"security": [{"SessionCookie": []}]},
+    openapi_extra=SESSION_SECURITY,
 )
 def me(request: Request):
     resources = _resources(request)
-    value = request.state.auth_cookies.get(cookie_names(_settings(request)).access)
-    if value is None:
-        raise SessionDenied()
-    token = protected_cookie(value)
+    token = access_cookie(request)
     with authenticated_transaction(resources.engine, token, resources.codec) as context:
         access = context.access
         return IdentityResponse(

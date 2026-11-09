@@ -34,27 +34,38 @@ def user_record(connection: Connection, org: UUID, user_id: UUID):
 
 
 def assignment(connection: Connection, org: UUID, user_id: UUID) -> AccessAssignment:
-    def values(model, column):
-        return tuple(
-            connection.scalars(
-                select(column)
-                .where(model.organization_id == org, model.user_id == user_id)
-                .order_by(column)
-            )
-        )
+    return assignments(connection, org, (user_id,))[user_id]
 
-    mode = connection.scalar(
-        select(UserScope.scope_mode).where(
-            UserScope.organization_id == org,
-            UserScope.user_id == user_id,
+
+def assignments(
+    connection: Connection, org: UUID, user_ids: tuple[UUID, ...]
+) -> dict[UUID, AccessAssignment]:
+    if not user_ids:
+        return {}
+
+    def values(model, column):
+        grouped = {user_id: [] for user_id in user_ids}
+        for user_id, value in connection.execute(
+            select(model.user_id, column)
+            .where(model.organization_id == org, model.user_id.in_(user_ids))
+            .order_by(column)
+        ):
+            grouped[user_id].append(value)
+        return grouped
+
+    modes = values(UserScope, UserScope.scope_mode)
+    roles = values(UserRole, UserRole.role_code)
+    branches = values(UserBranchGrant, UserBranchGrant.branch_id)
+    permissions = values(UserPermission, UserPermission.permission_code)
+    return {
+        user_id: AccessAssignment(
+            roles=tuple(roles[user_id]),
+            scope_mode=modes[user_id][0] if modes[user_id] else "assigned",
+            branch_ids=tuple(branches[user_id]),
+            permissions=tuple(permissions[user_id]),
         )
-    )
-    return AccessAssignment(
-        roles=values(UserRole, UserRole.role_code),
-        scope_mode=mode or "assigned",
-        branch_ids=values(UserBranchGrant, UserBranchGrant.branch_id),
-        permissions=values(UserPermission, UserPermission.permission_code),
-    )
+        for user_id in user_ids
+    }
 
 
 def branches(connection: Connection, org: UUID) -> frozenset[UUID]:
@@ -71,6 +82,13 @@ def lock_organization(connection: Connection, org: UUID) -> bool:
 def lock_access_read(connection: Connection, org: UUID) -> bool:
     return connection.scalar(
         text("SELECT pg_try_advisory_xact_lock_shared(CAST(:key AS bigint))"),
+        {"key": lock_key(org)},
+    )
+
+
+def try_lock_access_write(connection: Connection, org: UUID) -> bool:
+    return connection.scalar(
+        text("SELECT pg_try_advisory_xact_lock(CAST(:key AS bigint))"),
         {"key": lock_key(org)},
     )
 

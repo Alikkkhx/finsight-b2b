@@ -21,8 +21,13 @@ class AccessControlError(RuntimeError):
 
 
 class AccessDenied(AccessControlError):
-    def __init__(self):
+    def __init__(self, reason="NOT_AUTHORIZED"):
         super().__init__("Access denied")
+        self.reason = reason
+
+
+class AccessTargetMissing(AccessDenied):
+    """Target absent in the authorized organization."""
 
 
 class AccessConflict(AccessControlError):
@@ -132,6 +137,49 @@ def _event(
     )
 
 
+def mutate_access_in_transaction(
+    connection: Connection, subject: AccessSubject, *, plan: AccessAssignment | None
+) -> AccessMutationResult:
+    """Apply a checked command under the caller's exclusive organization lock."""
+    org, target_id = subject.organization_id, subject.target_user_id
+    target = repo.user_record(connection, org, target_id)
+    if target is None:
+        raise AccessTargetMissing()
+    if target.authorization_version != subject.expected_authorization_version:
+        raise AccessConflict()
+    previous = repo.assignment(connection, org, target_id)
+    if plan is None:
+        fields = ("status",) if target.status != "inactive" else ()
+        loses_admin = True
+    else:
+        if not set(plan.branch_ids).issubset(repo.branches(connection, org)):
+            raise AccessDenied()
+        fields = _changed_fields(previous, plan)
+        loses_admin = "organization_admin" not in plan.roles
+    if (
+        target.status == "active"
+        and "organization_admin" in previous.roles
+        and loses_admin
+        and repo.active_admins(connection, org) <= 1
+    ):
+        raise AccessDenied("INVALID_STATE")
+    if not fields:
+        return AccessMutationResult(target_id, target.authorization_version, False, None)
+    if plan is not None:
+        repo.replace(connection, org, target_id, plan)
+    version = repo.bump_version(
+        connection,
+        org,
+        target_id,
+        expected_version=subject.expected_authorization_version,
+        deactivate=plan is None,
+    )
+    if version is None:
+        raise AccessConflict()
+    audit_id = record_success(connection, _event(subject, denied=False, fields=fields))
+    return AccessMutationResult(target_id, version, True, audit_id)
+
+
 def _mutate(engine: Engine, command: AccessSubject, *, deactivate: bool) -> AccessMutationResult:
     expected_type = AccessSubject if deactivate else AccessChange
     try:
@@ -141,7 +189,6 @@ def _mutate(engine: Engine, command: AccessSubject, *, deactivate: bool) -> Acce
     except ValidationError, ValueError, TypeError:
         raise AccessControlError("Access update failed") from None
     known_org = known_actor = False
-    reason = "NOT_AUTHORIZED"
     try:
         # Enforce fresh snapshots after the tenant mutex, even for a differently configured engine.
         scoped_engine = engine.execution_options(isolation_level="READ COMMITTED")
@@ -155,52 +202,21 @@ def _mutate(engine: Engine, command: AccessSubject, *, deactivate: bool) -> Acce
             actor_access = _load_access(connection, subject.organization_id, subject.actor_id)
             if not actor_access.allows("users:manage"):
                 raise AccessDenied()
-            target = repo.user_record(connection, subject.organization_id, subject.target_user_id)
-            if target is None:
-                raise AccessDenied()
-            if target.authorization_version != subject.expected_authorization_version:
-                reason = "INVALID_STATE"
-                raise AccessConflict()
-            previous = repo.assignment(connection, subject.organization_id, subject.target_user_id)
-            if deactivate:
-                fields = ("status",) if target.status != "inactive" else ()
-                loses_admin = True
-            else:
-                plan = subject.assignment
-                if not set(plan.branch_ids).issubset(
-                    repo.branches(connection, subject.organization_id)
-                ):
-                    raise AccessDenied()
-                fields = _changed_fields(previous, plan)
-                loses_admin = "organization_admin" not in plan.roles
-            if target.status == "active" and "organization_admin" in previous.roles and loses_admin:
-                if repo.active_admins(connection, subject.organization_id) <= 1:
-                    reason = "INVALID_STATE"
-                    raise AccessDenied()
-            if not fields:
-                return AccessMutationResult(target.id, target.authorization_version, False, None)
-            if not deactivate:
-                repo.replace(connection, subject.organization_id, target.id, plan)
-            version = repo.bump_version(
-                connection,
-                subject.organization_id,
-                target.id,
-                expected_version=subject.expected_authorization_version,
-                deactivate=deactivate,
+            return mutate_access_in_transaction(
+                connection, subject, plan=None if deactivate else subject.assignment
             )
-            if version is None:
-                reason = "INVALID_STATE"
-                raise AccessConflict()
-            audit_id = record_success(connection, _event(subject, denied=False, fields=fields))
-            result = AccessMutationResult(target.id, version, True, audit_id)
-        return result
-    except AccessDenied, AccessConflict:
+    except (AccessDenied, AccessConflict) as error:
         # The business transaction has exited/rolled back before the independent journal commit.
         if known_org:
             try:
                 record_denial(
                     scoped_engine,
-                    _event(subject, denied=True, known_actor=known_actor, reason=reason),
+                    _event(
+                        subject,
+                        denied=True,
+                        known_actor=known_actor,
+                        reason=error.reason if isinstance(error, AccessDenied) else "INVALID_STATE",
+                    ),
                 )
             except AuditWriteError:
                 raise AccessControlError("Access update failed") from None
@@ -215,5 +231,5 @@ def replace_user_access(engine: Engine, command: AccessChange) -> AccessMutation
 
 
 def deactivate_user(engine: Engine, command: AccessSubject) -> AccessMutationResult:
-    """Revocation only; activation/provision/login are separate future workflows."""
+    """Revoke access through account deactivation."""
     return _mutate(engine, command, deactivate=True)
