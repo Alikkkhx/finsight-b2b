@@ -1,0 +1,374 @@
+/* Direction informed by unslop, Damir Sokolovsky (@heydamir), CC BY 4.0. */
+.directory {
+  container-type: inline-size;
+}
+
+.toolbar, .pageFooter, .feedback, .inlineFeedback, .dialogActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.toolbar, .pageFooter, .feedback {
+  justify-content: space-between;
+}
+
+.toolbar {
+  margin-bottom: 16px;
+}
+
+.toolbar h2 {
+  margin: 0;
+  font-size: 20px;
+  letter-spacing: normal;
+}
+
+.register {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+
+.columns, .row {
+  display: grid;
+  grid-template-columns: minmax(140px, 1.25fr) minmax(112px, 1fr) minmax(120px, 1.1fr) minmax(100px, .7fr) 224px;
+  gap: 12px;
+  padding-inline: 20px;
+}
+
+.columns {
+  padding-block: 12px;
+  color: var(--secondary);
+  background: var(--raised);
+  border-radius: 15px 15px 0 0;
+  font-size: 13px;
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  align-items: center;
+  padding-block: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.member {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.email {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.meta, .pageFooter p, .hint {
+  color: var(--secondary);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.data {
+  display: grid;
+  grid-column: span 3;
+  grid-template-columns: subgrid;
+  gap: inherit;
+  align-items: center;
+  margin: 0;
+  color: var(--secondary);
+  font-size: 14px;
+}
+
+.data > div {
+  min-width: 0;
+}
+
+.data dt {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.data dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.active, .inactive {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.active {
+  color: var(--accent);
+}
+
+.inactive {
+  color: var(--muted);
+}
+
+.dot {
+  flex: 0 0 8px;
+  height: 8px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+
+.active .dot {
+  background: currentColor;
+}
+
+.rowActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.rowActions button {
+  min-height: 32px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  color: var(--accent);
+  font-size: 13px;
+  text-align: left;
+}
+
+.rowActions button:hover:not(:disabled) {
+  background: var(--accent-surface);
+}
+
+.registerStatus, .pageFooter {
+  padding: 16px 20px;
+}
+
+.registerStatus {
+  color: var(--secondary);
+}
+
+.pageFooter {
+  border-top: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+
+.notice, .feedback {
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  border-radius: 8px;
+}
+
+.notice {
+  color: var(--accent);
+  background: var(--accent-surface);
+}
+
+.feedback, .inlineFeedback {
+  color: var(--warning);
+  background: var(--warning-surface);
+}
+
+.inlineFeedback {
+  justify-content: flex-start;
+  padding: 12px;
+  border-radius: 8px;
+}
+
+.dialog {
+  width: min(calc(100% - 32px), 560px);
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 24px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  color: var(--text);
+  background: var(--surface);
+}
+
+.dialog::backdrop {
+  background: rgb(32 39 35 / 42%);
+}
+
+.dialog h2 {
+  margin: 0 0 16px;
+  font-size: 24px;
+  letter-spacing: normal;
+}
+
+.dialogSubject {
+  margin: 0 0 12px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.confirmation {
+  color: var(--secondary);
+}
+
+.form, .formFields, .accountFields {
+  display: grid;
+  min-width: 0;
+  gap: 16px;
+}
+
+.form .dialogSubject {
+  margin-bottom: 0;
+}
+
+.field {
+  display: grid;
+  gap: 4px;
+  font-weight: 500;
+}
+
+.field input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--muted);
+  border-radius: 8px;
+  background: var(--surface);
+  font: inherit;
+  font-weight: 400;
+}
+
+.group {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+  padding: 0;
+}
+
+.group legend {
+  padding: 0;
+  font-weight: 500;
+}
+
+.roleOptions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 12px;
+}
+
+.option {
+  display: flex;
+  min-height: 32px;
+  align-items: flex-start;
+  gap: 8px;
+  padding-block: 4px;
+  overflow-wrap: anywhere;
+}
+
+.option input {
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  margin-top: 4px;
+  accent-color: var(--accent);
+}
+
+.branchOptions {
+  max-height: 208px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.dialogActions {
+  justify-content: flex-end;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.confirmation + .dialogActions {
+  margin-top: 16px;
+}
+
+.warningButton {
+  color: var(--warning);
+  border-color: var(--warning);
+}
+
+.warningButton:hover:not(:disabled) {
+  background: var(--warning-surface);
+}
+
+.directory button:disabled, .dialog button:disabled {
+  cursor: not-allowed;
+}
+
+@container (max-width: 800px) {
+  .columns {
+    display: none;
+  }
+
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: 16px;
+  }
+
+  .row:first-child {
+    border-top: 0;
+  }
+
+  .data {
+    grid-column: auto;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .data dt {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+    margin-bottom: 4px;
+    color: var(--muted);
+    font-size: 12px;
+    overflow: visible;
+    white-space: normal;
+  }
+
+  .rowActions {
+    margin-inline: -8px;
+  }
+}
+
+@container (max-width: 396px) {
+  .data {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .data > div {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr);
+    align-items: baseline;
+    gap: 8px;
+  }
+}
+
+@media (max-width: 480px) {
+  .dialog {
+    padding: 20px;
+  }
+
+  .roleOptions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

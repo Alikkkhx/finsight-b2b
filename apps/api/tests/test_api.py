@@ -222,6 +222,7 @@ def test_openapi_describes_only_implemented_contracts(settings):
     assert set(schema["paths"]) == {
         "/health/live",
         "/health/ready",
+        "/api/v1/branches",
         "/api/v1/users",
         "/api/v1/users/{user_id}/access",
         "/api/v1/users/{user_id}/deactivate",
@@ -229,6 +230,9 @@ def test_openapi_describes_only_implemented_contracts(settings):
     assert schema["paths"]["/health/ready"]["get"]["responses"]["503"]["content"][
         "application/json"
     ]["schema"] == {"$ref": "#/components/schemas/ErrorResponse"}
+    branches = schema["paths"]["/api/v1/branches"]
+    assert set(branches) == {"get"}
+    assert branches["get"]["security"] == [{"SessionCookie": []}]
     for operation, method in (("access", "put"), ("deactivate", "post")):
         item = schema["paths"]["/api/v1/users/{user_id}/" + operation][method]
         assert item["security"] == [{"SessionCookie": []}]

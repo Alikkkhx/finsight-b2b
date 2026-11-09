@@ -24,13 +24,16 @@ class RoutePolicy:
     query_keys: frozenset[str] = frozenset()
 
 
+DIRECTORY_READ = RoutePolicy("me_ip", query_keys=frozenset({"limit", "after"}))
+
 ROUTES = {
     ("GET", "/api/v1/auth/csrf"): RoutePolicy("csrf_ip"),
     ("GET", "/api/v1/auth/me"): RoutePolicy("me_ip"),
     ("POST", "/api/v1/auth/login"): RoutePolicy("login_ip", json_limit=8192),
     ("POST", "/api/v1/auth/refresh"): RoutePolicy("refresh_ip"),
     ("POST", "/api/v1/auth/logout"): RoutePolicy("logout_ip"),
-    ("GET", "/api/v1/users"): RoutePolicy("me_ip", query_keys=frozenset({"limit", "after"})),
+    ("GET", "/api/v1/users"): DIRECTORY_READ,
+    ("GET", "/api/v1/branches"): DIRECTORY_READ,
     ("POST", "/api/v1/users"): RoutePolicy("me_ip", json_limit=65536),
 }
 STAFF_ITEM = re.compile(r"/api/v1/users/[^/]+/(access|deactivate)")

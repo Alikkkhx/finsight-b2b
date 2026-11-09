@@ -5,11 +5,14 @@
 | Метод и путь | Запрос | Успешный ответ |
 |---|---|---|
 | GET /api/v1/users | `limit` от 1 до 100, по умолчанию 25. `after` — UUID из `next_cursor` предыдущей страницы | 200, `items` и `next_cursor` |
+| GET /api/v1/branches | Та же пагинация по UUID | 200, `items` с `id`, `branch_code`, `name`, `status` и `next_cursor` |
 | POST /api/v1/users | `email`, `password`, `assignment` | 201, созданный сотрудник |
 | PUT /api/v1/users/{user_id}/access | `assignment`, `expected_authorization_version` | 200, сотрудник после замены |
 | POST /api/v1/users/{user_id}/deactivate | `expected_authorization_version` | 200, сотрудник после блокировки |
 
 Проекция сотрудника содержит `id`, нормализованный `email`, `status`, `authorization_version` и `assignment`. Страницы упорядочены по UUID, на последней `next_cursor` равен null. Каждый запрос читает текущий список. Если сотрудника добавили между страницами, он появится при новом обходе списка.
+
+Справочник филиалов доступен по той же сессии и праву `users:manage`. Возвращает активные и неактивные филиалы текущей организации, чтобы редактор мог показать действующие и исторические назначения. [ADR-0025](../decisions/0025-staff-workspace.md).
 
 Назначение содержит явные `roles`, `scope_mode`, `branch_ids` и `permissions`. При создании нужна хотя бы одна роль. Для аналитика филиала можно передать роль `bank_analyst`, режим `assigned`, UUID разрешённого филиала и пустой массив дополнительных разрешений. Правила совместимости назначений описаны в матрице доступа. [Матрица RBAC](../access.md).
 

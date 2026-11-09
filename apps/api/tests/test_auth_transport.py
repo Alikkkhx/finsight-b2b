@@ -122,13 +122,14 @@ def test_staff_put_requires_origin_even_for_noncanonical_private_path(monkeypatc
         (b"after=" + b"x" * 256, 400),
     ],
 )
-def test_staff_list_query_is_bounded_and_allowlisted(monkeypatch, query, expected):
+@pytest.mark.parametrize("path", ["/api/v1/users", "/api/v1/branches"])
+def test_directory_query_is_bounded_and_allowlisted(monkeypatch, query, expected, path):
     status, _ = exchange(
         monkeypatch,
         [],
         [{"type": "http.request", "body": b"", "more_body": False}],
         method="GET",
-        path="/api/v1/users",
+        path=path,
         query=query,
         origin=None,
     )

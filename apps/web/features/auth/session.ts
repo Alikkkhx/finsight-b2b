@@ -6,7 +6,7 @@ export type Credentials = components["schemas"]["LoginRequest"];
 const api = "/api/v1/auth";
 export const sessionChannel = "finsight-session";
 
-class AuthError extends Error {
+export class AuthError extends Error {
   constructor(readonly status: number, readonly retryAfter?: string | null) {
     super("Authentication request failed");
   }
@@ -25,10 +25,10 @@ async function request(path: string, options: RequestInit = {}) {
   return response;
 }
 
-function exclusive<T>(run: () => Promise<T>) {
+function exclusive<T>(run: () => Promise<T>, signal?: AbortSignal) {
   if (!navigator.locks) throw new AuthError(0);
   // Even a 401 from /me clears the access cookie. Keep reads and mutations in one lock.
-  return navigator.locks.request(sessionChannel, run);
+  return navigator.locks.request(sessionChannel, signal ? { signal } : {}, run);
 }
 
 async function csrf(): Promise<string> {
@@ -64,7 +64,9 @@ export const roleLabels: Record<Identity["roles"][number], string> = {
 async function identity(): Promise<Identity | null> {
   try {
     const value: Identity = await (await request("/me")).json();
-    if (!value || typeof value.organization_id !== "string" ||
+    if (!value || typeof value.organization_id !== "string" || typeof value.user_id !== "string" ||
+      typeof value.authorization_version !== "number" || !Array.isArray(value.permissions) ||
+      value.permissions.some(permission => typeof permission !== "string") ||
       !Array.isArray(value.roles) || value.roles.some(role => !Object.hasOwn(roleLabels, role))) {
       throw new AuthError(502);
     }
@@ -75,20 +77,33 @@ async function identity(): Promise<Identity | null> {
   }
 }
 
+async function refreshIdentity() {
+  const current = await identity();
+  if (current) return current;
+  const token = await csrf();
+  if (!token.startsWith("fsc1.s.")) return null;
+  try {
+    await post("/refresh", token);
+  } catch (error) {
+    if (isUnauthorized(error)) return null;
+    throw error;
+  }
+  return identity();
+}
+
 export function currentIdentity() {
+  return exclusive(refreshIdentity);
+}
+
+/** Use the same lock for a fresh identity, optional CSRF and the caller's request. */
+export function withCurrentIdentity<T>(
+  run: (current: Identity | null, getCsrf: () => Promise<string>) => Promise<T>,
+  signal?: AbortSignal,
+) {
   return exclusive(async () => {
-    const current = await identity();
-    if (current) return current;
-    const token = await csrf();
-    if (!token.startsWith("fsc1.s.")) return null;
-    try {
-      await post("/refresh", token);
-    } catch (error) {
-      if (isUnauthorized(error)) return null;
-      throw error;
-    }
-    return identity();
-  });
+    signal?.throwIfAborted();
+    return run(await refreshIdentity(), csrf);
+  }, signal);
 }
 
 function announceSessionChange() {

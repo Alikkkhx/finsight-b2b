@@ -23,6 +23,7 @@ from sqlalchemy import text
 
 ORIGIN = "https://bank.example"
 USERS = "/api/v1/users"
+BRANCHES = "/api/v1/branches"
 AUTH = "/api/v1/auth"
 ADMIN = "admin@example.com"
 ADMIN_PASSWORD = "Synthetic staff administrator password"
@@ -116,9 +117,10 @@ def staff_http(engines, probe_credentials):
                 )
 
 
-def test_staff_directory_requires_session(staff_http):
+@pytest.mark.parametrize("path", [USERS, BRANCHES])
+def test_directory_requires_session(staff_http, path):
     browser, _, _, _ = staff_http
-    response = browser.get(USERS)
+    response = browser.get(path)
     assert response.status_code == 401
     assert response.json()["code"] == "UNAUTHENTICATED"
 
@@ -209,6 +211,48 @@ def test_directory_pages_are_disjoint_and_tenant_scoped(staff_http, bank_factory
     assert {item["id"] for item in directory(foreign_browser)} == {str(second.admin), foreign_id}
 
 
+def test_branch_directory_pages_include_inactive_and_only_own_tenant(
+    engines, staff_http, bank_factory
+):
+    browser, new_browser, login, _ = staff_http
+    own, foreign = bank_factory(), bank_factory()
+    with tenant_transaction(engines["migrator"], own.id) as connection:
+        connection.execute(
+            text("UPDATE app.branches SET status='inactive' WHERE id=:id AND organization_id=:org"),
+            {"id": own.branches[1], "org": own.id},
+        )
+    assert login(browser, own).status_code == 200
+    first = browser.get(BRANCHES, params={"limit": 1})
+    assert first.status_code == 200
+    assert first.headers["cache-control"] == "no-store"
+    first_page = first.json()
+    assert len(first_page["items"]) == 1
+    assert first_page["next_cursor"] == first_page["items"][0]["id"]
+    second = browser.get(BRANCHES, params={"limit": 1, "after": first_page["next_cursor"]})
+    assert second.status_code == 200
+    second_page = second.json()
+    assert len(second_page["items"]) == 1
+    assert second_page["next_cursor"] is None
+    expected = [
+        {
+            "id": str(branch_id),
+            "branch_code": code,
+            "name": "Synthetic staff acceptance branch",
+            "status": status,
+        }
+        for branch_id, code, status in zip(
+            own.branches, ("1", "2"), ("active", "inactive"), strict=True
+        )
+    ]
+    assert first_page["items"] + second_page["items"] == sorted(expected, key=lambda row: row["id"])
+
+    foreign_browser = new_browser()
+    assert login(foreign_browser, foreign).status_code == 200
+    response = foreign_browser.get(BRANCHES)
+    assert response.status_code == 200
+    assert {row["id"] for row in response.json()["items"]} == {str(id) for id in foreign.branches}
+
+
 def test_created_staff_can_sign_in_with_only_the_assigned_scope(engines, staff_http, bank_factory):
     browser, new_browser, login, _ = staff_http
     bank = bank_factory()
@@ -272,6 +316,7 @@ def test_viewer_cannot_list_or_mutate_staff(engines, staff_http, bank_factory):
     before = directory(admin)
     responses = (
         viewer.get(USERS),
+        viewer.get(BRANCHES),
         viewer.post(
             USERS,
             json=create_body("unwanted@example.com", assignment("organization_admin")),
@@ -288,7 +333,7 @@ def test_viewer_cannot_list_or_mutate_staff(engines, staff_http, bank_factory):
         for event in journal(engines, bank)
         if event.actor_id == UUID(member["id"]) and event.action == "access.check"
     ]
-    assert len(denied) == 4
+    assert len(denied) == 5
     assert all(event.outcome == "denied" for event in denied)
 
 

@@ -11,6 +11,7 @@ def test_edge_staff_directory_and_guarded_mutations():
     data = create_fixture()
     origin = os.environ["FINSIGHT_HTTP_TEST_ORIGIN"]
     users = "/api/v1/users"
+    branches = "/api/v1/branches"
     auth = "/api/v1/auth"
     try:
         with httpx.Client(
@@ -20,6 +21,7 @@ def test_edge_staff_directory_and_guarded_mutations():
             trust_env=False,
         ) as browser:
             assert browser.get(users).status_code == 401
+            assert browser.get(branches).status_code == 401
             csrf = browser.get(auth + "/csrf")
             assert csrf.status_code == 200
             headers = {"Origin": origin, "X-CSRF-Token": csrf.json()["csrf_token"]}
@@ -27,6 +29,21 @@ def test_edge_staff_directory_and_guarded_mutations():
             assert (
                 browser.post(auth + "/login", json=credentials, headers=headers).status_code == 200
             )
+            branch_page = browser.get(branches, params={"limit": 1})
+            assert branch_page.status_code == 200
+            assert branch_page.headers["cache-control"] == "no-store"
+            assert branch_page.json() == {
+                "items": [
+                    {
+                        "id": data["branch_id"],
+                        "branch_code": "17",
+                        "name": "Synthetic auth acceptance branch",
+                        "status": "active",
+                    }
+                ],
+                "next_cursor": None,
+            }
+            assert browser.post(branches).status_code == 404
             csrf = browser.get(auth + "/csrf")
             assert csrf.status_code == 200
             headers["X-CSRF-Token"] = csrf.json()["csrf_token"]

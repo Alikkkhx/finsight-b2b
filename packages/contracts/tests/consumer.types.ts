@@ -34,8 +34,14 @@ async function checkConsumer() {
     // @ts-expect-error The directory does not return credentials.
     employee.password;
   }
-  // @ts-expect-error The API does not implement this path.
-  await client.GET("/api/v1/branches");
+  const directory = await client.GET("/api/v1/branches", { params: { query: { limit: 25 } } });
+  if (directory.data) {
+    const cursor: string | null = directory.data.next_cursor;
+    const status: "active" | "inactive" | undefined = directory.data.items[0]?.status;
+    void [cursor, status];
+  }
+  // @ts-expect-error The branch directory accepts GET only.
+  await client.POST("/api/v1/branches");
   // @ts-expect-error The API does not accept POST on liveness.
   await client.POST("/health/live");
   // @ts-expect-error This operation does not accept a request body.

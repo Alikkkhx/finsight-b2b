@@ -1,0 +1,14 @@
+.back {
+  align-items: center;
+  color: var(--accent);
+  display: inline-flex;
+  font-size: 14px;
+  gap: 8px;
+  margin-bottom: 12px;
+  min-height: 32px;
+}
+
+.back:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
