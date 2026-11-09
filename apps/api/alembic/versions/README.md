@@ -10,4 +10,6 @@ Applied revisions не переписывать; новые изменения �
 
 Revision 0004 добавляет пять roles/grants tables с composite identity/FK/PK/CHECK/RLS и узкими grants. DDL frozen внутри migration, без app imports/seed. Downgrade удаляет RBAC configuration, сохраняя identity/audit/version; только на новом disposable sandbox. Applied revisions не переписываются. [ADR-0019](../../../../docs/decisions/0019-bank-access-control.md).
 
-Текущий head 0007 создаёт `datasets` и `dataset_versions` с составными ссылками, ENABLE/FORCE RLS и SELECT/INSERT для runtime. Downgrade до 0006 проверяет, что обе таблицы пусты во всех организациях, и удаляет их только в этом случае. [ADR-0026](../../../../docs/decisions/0026-dataset-metadata.md).
+Ревизия 0007 создаёт `datasets` и `dataset_versions` с составными ссылками, ENABLE/FORCE RLS и SELECT/INSERT для runtime. Downgrade до 0006 проверяет, что обе таблицы пусты во всех организациях, и удаляет их только в этом случае. [ADR-0026](../../../../docs/decisions/0026-dataset-metadata.md).
+
+Текущий head 0008 добавляет `dataset_uploads` и событие `dataset.upload`. Downgrade до 0007 отклоняется при занятых таблицах, резервах или аудите загрузки. [ADR-0027](../../../../docs/decisions/0027-csv-upload.md).

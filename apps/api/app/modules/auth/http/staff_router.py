@@ -1,6 +1,5 @@
 """HTTP adapter for tenant-scoped staff management."""
 
-import time
 from contextlib import contextmanager
 from typing import Annotated
 from uuid import UUID
@@ -14,9 +13,8 @@ from app.modules.auth.access.service import (
     AccessDenied,
     AccessTargetMissing,
 )
-from app.modules.auth.http.cookies import access_cookie, cookie_names
+from app.modules.auth.http.cookies import access_cookie, check_access_csrf
 from app.modules.auth.http.limiter import RateLimited
-from app.modules.auth.http.protocol import CsrfBinding
 from app.modules.auth.http.router import MUTATION_HEADERS, SESSION_SECURITY
 from app.modules.auth.http.staff_schemas import (
     CreateStaffRequest,
@@ -26,7 +24,6 @@ from app.modules.auth.http.staff_schemas import (
     StaffVersionRequest,
 )
 from app.modules.auth.sessions.errors import SessionError
-from app.modules.auth.sessions.tokens import FAMILY_SECONDS
 from app.modules.auth.staff import (
     StaffInputError,
     change_staff_access,
@@ -58,25 +55,13 @@ ITEM_RESPONSES = WRITE_RESPONSES | {
 }
 
 
-def _check_write_csrf(request, resources, token):
-    claims = resources.codec.decode_access(token)
-    names = cookie_names(request.app.state.settings)
-    resources.csrf.validate(
-        request.state.auth_cookies.get(names.csrf, ""),
-        request.state.csrf_header,
-        binding=CsrfBinding(
-            claims.organization_id, claims.session_id, int(time.time()) + FAMILY_SECONDS
-        ),
-    )
-
-
 @contextmanager
 def staff_request(request: Request, *, write=False, target_user_id=None):
     """Authorize a management operation in the transaction used by its caller."""
     resources = request.app.state.auth_resources
     token = access_cookie(request)
     if write:
-        _check_write_csrf(request, resources, token)
+        check_access_csrf(request, token)
     request_id = UUID(request.state.request_id)
     try:
         with staff_transaction(

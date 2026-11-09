@@ -6,8 +6,9 @@ from dataclasses import dataclass
 from pydantic import SecretStr
 from starlette.requests import Request
 
-from app.modules.auth.http.protocol import protected_cookie
+from app.modules.auth.http.protocol import CsrfBinding, protected_cookie
 from app.modules.auth.sessions.errors import SessionDenied
+from app.modules.auth.sessions.tokens import FAMILY_SECONDS
 
 
 @dataclass(frozen=True)
@@ -28,6 +29,19 @@ def access_cookie(request: Request) -> SecretStr:
     if value is None:
         raise SessionDenied()
     return protected_cookie(value)
+
+
+def check_access_csrf(request: Request, token: SecretStr) -> None:
+    resources = request.app.state.auth_resources
+    claims = resources.codec.decode_access(token)
+    names = cookie_names(request.app.state.settings)
+    resources.csrf.validate(
+        request.state.auth_cookies.get(names.csrf, ""),
+        request.state.csrf_header,
+        binding=CsrfBinding(
+            claims.organization_id, claims.session_id, int(time.time()) + FAMILY_SECONDS
+        ),
+    )
 
 
 def set_cookie(response, settings, name, value, deadline, *, http_only):

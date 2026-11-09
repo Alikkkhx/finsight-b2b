@@ -223,6 +223,7 @@ def test_openapi_describes_only_implemented_contracts(settings):
         "/health/live",
         "/health/ready",
         "/api/v1/branches",
+        "/api/v1/datasets/uploads",
         "/api/v1/users",
         "/api/v1/users/{user_id}/access",
         "/api/v1/users/{user_id}/deactivate",
@@ -233,6 +234,25 @@ def test_openapi_describes_only_implemented_contracts(settings):
     branches = schema["paths"]["/api/v1/branches"]
     assert set(branches) == {"get"}
     assert branches["get"]["security"] == [{"SessionCookie": []}]
+    upload = schema["paths"]["/api/v1/datasets/uploads"]
+    assert set(upload) == {"post"}
+    operation = upload["post"]
+    assert operation["security"] == [{"SessionCookie": []}]
+    assert operation["requestBody"]["required"] is True
+    assert operation["requestBody"]["content"] == {
+        "text/csv": {"schema": {"type": "string", "format": "binary"}}
+    }
+    assert {
+        parameter["name"]
+        for parameter in operation["parameters"]
+        if parameter["in"] == "header" and parameter["required"]
+    } == {"Origin", "X-CSRF-Token", "Idempotency-Key"}
+    assert {
+        parameter["name"]: parameter["required"]
+        for parameter in operation["parameters"]
+        if parameter["in"] == "query"
+    } == {"branch_id": True, "kind": True, "file_name": True, "dataset_id": False}
+    assert {"201", "409", "413", "415", "422", "503"} <= operation["responses"].keys()
     for operation, method in (("access", "put"), ("deactivate", "post")):
         item = schema["paths"]["/api/v1/users/{user_id}/" + operation][method]
         assert item["security"] == [{"SessionCookie": []}]

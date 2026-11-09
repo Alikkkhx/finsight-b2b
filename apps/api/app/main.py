@@ -2,6 +2,7 @@
 
 import logging
 from contextlib import ExitStack, asynccontextmanager
+from threading import BoundedSemaphore
 
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
@@ -28,6 +29,7 @@ from app.modules.auth.http.router import (
 from app.modules.auth.http.staff_router import router as staff_router
 from app.modules.auth.sessions.errors import SessionDenied, SessionError
 from app.modules.branches.router import router as branch_router
+from app.modules.datasets.upload_router import router as dataset_upload_router
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -75,12 +77,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(AuthTransportMiddleware, settings=settings)
     app.add_middleware(RequestContextMiddleware)
     app.state.settings = settings
+    app.state.upload_slots = BoundedSemaphore(1)
     app.add_exception_handler(HTTPException, http_error)
     app.add_exception_handler(RequestValidationError, validation_error)
     app.include_router(router)
     app.include_router(auth_router)
     app.include_router(staff_router)
     app.include_router(branch_router)
+    app.include_router(dataset_upload_router)
     app.add_exception_handler(SessionDenied, auth_denied)
     app.add_exception_handler(SessionError, auth_unavailable)
     app.add_exception_handler(AuthProtocolError, auth_forbidden)

@@ -17,9 +17,9 @@ METADATA_CHECK = """COALESCE(
 
 ACTION_CHECK = (
     "action IN ('user.create','user.update','access.check','session.create',"
-    "'session.refresh','session.revoke','session.reuse')"
+    "'session.refresh','session.revoke','session.reuse','dataset.upload')"
 )
-RESOURCE_CHECK = "resource_type IN ('user','organization','branch','session')"
+RESOURCE_CHECK = "resource_type IN ('user','organization','branch','session','dataset_version')"
 
 EVENT_CHECK = """COALESCE(
     (actor_kind = 'user' AND actor_id IS NOT NULL
@@ -31,4 +31,7 @@ EVENT_CHECK = """COALESCE(
         OR action IN ('session.create','session.refresh','session.revoke','session.reuse')
             AND outcome = 'succeeded' AND resource_type = 'session'
             AND actor_kind != 'anonymous' AND branch_id IS NULL
+            AND metadata = '{"changed_fields":[]}'::jsonb
+        OR action = 'dataset.upload' AND outcome = 'succeeded'
+            AND resource_type = 'dataset_version' AND actor_kind = 'user' AND branch_id IS NOT NULL
             AND metadata = '{"changed_fields":[]}'::jsonb), false)"""

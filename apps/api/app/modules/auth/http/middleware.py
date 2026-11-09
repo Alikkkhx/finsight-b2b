@@ -22,9 +22,15 @@ class RoutePolicy:
     bucket: str
     json_limit: int = 0
     query_keys: frozenset[str] = frozenset()
+    csv_body: bool = False
 
 
 DIRECTORY_READ = RoutePolicy("me_ip", query_keys=frozenset({"limit", "after"}))
+UPLOAD_QUERY = frozenset({"branch_id", "kind", "file_name", "dataset_id"})
+CSV_CONTENT_TYPE = re.compile(
+    r'text/csv(?:[ \t]*;[ \t]*charset[ \t]*=[ \t]*(?:utf-8|"utf-8"))?',
+    flags=re.IGNORECASE | re.ASCII,
+)
 
 ROUTES = {
     ("GET", "/api/v1/auth/csrf"): RoutePolicy("csrf_ip"),
@@ -35,6 +41,9 @@ ROUTES = {
     ("GET", "/api/v1/users"): DIRECTORY_READ,
     ("GET", "/api/v1/branches"): DIRECTORY_READ,
     ("POST", "/api/v1/users"): RoutePolicy("me_ip", json_limit=65536),
+    ("POST", "/api/v1/datasets/uploads"): RoutePolicy(
+        "me_ip", query_keys=UPLOAD_QUERY, csv_body=True
+    ),
 }
 STAFF_ITEM = re.compile(r"/api/v1/users/[^/]+/(access|deactivate)")
 STAFF_WRITES = {
@@ -52,10 +61,10 @@ def route_policy(method: str, path: str) -> RoutePolicy | None:
     return STAFF_WRITES.get((method, match[1])) if match is not None else None
 
 
-def check_query(query: bytes, allowed: frozenset[str]) -> None:
+def check_query(query: bytes, allowed: frozenset[str], *, maximum: int = 256) -> None:
     if not query:
         return
-    if not allowed or len(query) > 256:
+    if not allowed or len(query) > maximum:
         raise AuthProtocolError()
     try:
         pairs = parse_qsl(
@@ -125,6 +134,12 @@ class AuthTransportMiddleware:
                     (b"content-security-policy", b"default-src 'none'; frame-ancestors 'none'"),
                     (b"vary", b"Cookie, Origin"),
                 ]
+                if (
+                    policy.csv_body
+                    and message["status"] >= 400
+                    and not any(name.lower() == b"connection" for name, _ in headers)
+                ):
+                    headers.append((b"connection", b"close"))
                 message = {**message, "headers": headers}
             await send(message)
 
@@ -132,7 +147,11 @@ class AuthTransportMiddleware:
         for key, value in scope.get("headers", []):
             values.setdefault(key.lower(), []).append(value.decode("latin1"))
         try:
-            check_query(scope.get("query_string", b""), policy.query_keys)
+            check_query(
+                scope.get("query_string", b""),
+                policy.query_keys,
+                maximum=4096 if policy.csv_body else 256,
+            )
             if b"authorization" in values:
                 raise AuthProtocolError()
             if not self.settings.auth_insecure_local and scope.get("scheme") != "https":
@@ -189,7 +208,7 @@ class AuthTransportMiddleware:
             ):
                 raise AuthProtocolError()
             declared = int(lengths[0]) if lengths else None
-            maximum = policy.json_limit
+            maximum = self.settings.s3_max_object_bytes if policy.csv_body else policy.json_limit
             if declared is not None and declared > maximum:
                 await respond(
                     413,
@@ -197,6 +216,27 @@ class AuthTransportMiddleware:
                     "Request body is too large.",
                     headers={"Connection": "close"},
                 )
+                return
+            if policy.csv_body:
+                encodings = [
+                    value.strip(" \t").lower() for value in values.get(b"transfer-encoding", [])
+                ]
+                if len(values.get(b"idempotency-key", [])) > 1 or encodings not in (
+                    [],
+                    ["chunked"],
+                ):
+                    raise AuthProtocolError()
+                content_type = values.get(b"content-type", [""])[0].strip(" \t")
+                if (
+                    CSV_CONTENT_TYPE.fullmatch(content_type) is None
+                    or b"content-encoding" in values
+                ):
+                    await respond(
+                        415, "UNSUPPORTED_MEDIA_TYPE", "Expected an uncompressed UTF-8 CSV body."
+                    )
+                    return
+                scope["state"]["upload_content_length"] = declared
+                await self.app(scope, receive, guarded_send)
                 return
             if (
                 maximum
