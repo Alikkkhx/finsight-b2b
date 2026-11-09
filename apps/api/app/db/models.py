@@ -13,6 +13,7 @@ from app.modules.auth.http.models import AuthRateBucket, AuthRoute
 from app.modules.auth.models import User
 from app.modules.auth.sessions.models import AuthSession, RefreshToken
 from app.modules.branches.models import Branch
+from app.modules.datasets.mapping_models import DatasetMapping
 from app.modules.datasets.models import Dataset, DatasetVersion
 from app.modules.datasets.upload_models import DatasetUpload
 from app.modules.organizations.models import Organization
@@ -24,6 +25,7 @@ __all__ = [
     "AuditLog",
     "Branch",
     "Dataset",
+    "DatasetMapping",
     "DatasetUpload",
     "DatasetVersion",
     "Organization",

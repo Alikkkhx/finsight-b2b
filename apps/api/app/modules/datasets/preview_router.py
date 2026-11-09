@@ -9,13 +9,9 @@ from starlette.responses import JSONResponse
 from app.core.errors import RESPONSE_HEADERS, ErrorResponse, error_response
 from app.modules.auth.http.cookies import access_cookie
 from app.modules.auth.http.router import SESSION_SECURITY
-from app.modules.datasets.preview_service import (
-    PreviewDelimiter,
-    PreviewError,
-    PreviewRequest,
-    PreviewResponse,
-    preview_dataset,
-)
+from app.modules.datasets.csv_preview import CsvDelimiter
+from app.modules.datasets.dataset_source import DatasetSourceError, DatasetSourceRef
+from app.modules.datasets.preview_service import PreviewResponse, preview_dataset
 
 router = APIRouter(prefix="/api/v1/datasets", tags=["datasets"])
 _ERRORS = {
@@ -45,7 +41,7 @@ def preview(
     request: Request,
     dataset_id: UUID,
     dataset_version_id: Annotated[UUID, Query(description="Exact dataset version to read.")],
-    delimiter: Annotated[PreviewDelimiter, Query(description="Explicit CSV delimiter.")],
+    delimiter: Annotated[CsvDelimiter, Query(description="Explicit CSV delimiter.")],
 ) -> PreviewResponse | JSONResponse:
     state = request.app.state
     resources = state.auth_resources
@@ -56,12 +52,13 @@ def preview(
             access_cookie(request),
             resources.codec,
             state.health_resources.storage,
-            PreviewRequest(dataset_id, dataset_version_id, delimiter, UUID(request_id)),
+            DatasetSourceRef(dataset_id, dataset_version_id, UUID(request_id)),
+            delimiter,
             state.dataset_file_slots,
             max_rows=state.settings.csv_preview_max_rows,
             max_columns=state.settings.csv_preview_max_columns,
         )
-    except PreviewError as error:
+    except DatasetSourceError as error:
         return error_response(
             request_id,
             error.status,

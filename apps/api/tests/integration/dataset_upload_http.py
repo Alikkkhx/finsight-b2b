@@ -62,7 +62,7 @@ def remove_upload_fixture(owner, store, bank):
         store.delete(key)
     assert not object_keys(store, bank)
     with tenant_transaction(owner, bank.id) as c:
-        for table in TEST_TABLES:
+        for table in ("dataset_mappings", *TEST_TABLES):
             c.execute(text(f"DELETE FROM app.{table} WHERE organization_id=:org"), {"org": bank.id})
     remove_fixture(str(bank.id), bank.slug)
 
@@ -467,7 +467,7 @@ def test_upload_concurrent_replay_produces_one_version_and_blob(live_upload):
 
 @contextmanager
 def audit_fault(owner, bank, *, action="dataset.upload"):
-    assert action in {"dataset.upload", "dataset.preview"}
+    assert action in {"dataset.upload", "dataset.preview", "dataset.map"}
     name = "dataset_audit_fault_" + uuid4().hex
     with owner.begin() as c:
         c.execute(text("SET LOCAL lock_timeout='3s'"))

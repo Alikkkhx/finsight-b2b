@@ -224,6 +224,7 @@ def test_openapi_describes_only_implemented_contracts(settings):
         "/health/ready",
         "/api/v1/branches",
         "/api/v1/datasets/uploads",
+        "/api/v1/datasets/{dataset_id}/mapping",
         "/api/v1/datasets/{dataset_id}/preview",
         "/api/v1/users",
         "/api/v1/users/{user_id}/access",
@@ -298,3 +299,45 @@ def test_openapi_describes_only_implemented_contracts(settings):
         }
         assert headers == {"Origin": True, "X-CSRF-Token": True}
     assert "HTTPValidationError" not in schema["components"]["schemas"]
+
+
+def test_openapi_mapping_requires_explicit_versions_and_write_proof(settings):
+    schema = create_app(settings).openapi()
+    mapping = schema["paths"]["/api/v1/datasets/{dataset_id}/mapping"]
+    assert set(mapping) == {"get", "put"}
+    for operation in mapping.values():
+        assert operation["security"] == [{"SessionCookie": []}]
+        for code in ("401", "403", "404", "422", "503"):
+            assert operation["responses"][code]["content"]["application/json"]["schema"] == {
+                "$ref": "#/components/schemas/ErrorResponse"
+            }
+    read = mapping["get"]
+    assert "requestBody" not in read
+    assert {(param["in"], param["name"]): param["required"] for param in read["parameters"]} == {
+        ("path", "dataset_id"): True,
+        ("query", "dataset_version_id"): True,
+        ("query", "mapping_version"): True,
+    }
+    write = mapping["put"]
+    assert {(param["in"], param["name"]): param["required"] for param in write["parameters"]} == {
+        ("path", "dataset_id"): True,
+        ("header", "Origin"): True,
+        ("header", "X-CSRF-Token"): True,
+    }
+    assert write["responses"]["409"]["content"]["application/json"]["schema"] == {
+        "$ref": "#/components/schemas/ErrorResponse"
+    }
+    body = write["requestBody"]
+    assert body["required"] is True
+    assert set(body["content"]) == {"application/json"}
+    reference = body["content"]["application/json"]["schema"]["$ref"]
+    request = schema["components"]["schemas"][reference.rsplit("/", 1)[1]]
+    assert set(request["required"]) == {
+        "dataset_version_id",
+        "expected_mapping_version",
+        "delimiter",
+        "columns",
+    }
+    version = request["properties"]["expected_mapping_version"]["anyOf"]
+    assert {"type": "null"} in version
+    assert any(item["type"] == "integer" and item["minimum"] == 1 for item in version)

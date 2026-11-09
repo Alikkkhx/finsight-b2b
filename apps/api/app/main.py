@@ -29,6 +29,7 @@ from app.modules.auth.http.router import (
 from app.modules.auth.http.staff_router import router as staff_router
 from app.modules.auth.sessions.errors import SessionDenied, SessionError
 from app.modules.branches.router import router as branch_router
+from app.modules.datasets.mapping_router import router as dataset_mapping_router
 from app.modules.datasets.preview_router import router as dataset_preview_router
 from app.modules.datasets.upload_router import router as dataset_upload_router
 
@@ -87,6 +88,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(branch_router)
     app.include_router(dataset_upload_router)
     app.include_router(dataset_preview_router)
+    app.include_router(dataset_mapping_router)
     app.add_exception_handler(SessionDenied, auth_denied)
     app.add_exception_handler(SessionError, auth_unavailable)
     app.add_exception_handler(AuthProtocolError, auth_forbidden)

@@ -9,6 +9,8 @@ from time import monotonic
 from typing import BinaryIO, Literal
 
 CSV_DELIMITERS = (",", ";", "\t")
+CsvDelimiter = Literal["comma", "semicolon", "tab"]
+CSV_DELIMITER_CHARS: dict[CsvDelimiter, str] = {"comma": ",", "semicolon": ";", "tab": "\t"}
 MAX_ROWS = 100_000
 MAX_COLUMNS = 64
 SAMPLE_ROWS = 20

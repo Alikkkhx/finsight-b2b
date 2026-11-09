@@ -1,6 +1,6 @@
 **Общий запуск и CI — шаг 0.9**
 
-Локальный профиль предназначен для синтетических данных. Доступны вход, управление сотрудниками, загрузка и предпросмотр CSV. [Общий Compose](decisions/0015-compose-ci-readiness.md) · [Приёмка 2.3](validation/step-2.3.md).
+Локальный профиль предназначен для синтетических данных. Доступны вход, управление сотрудниками, загрузка, предпросмотр и сопоставление колонок CSV выдач через API. [Общий Compose](decisions/0015-compose-ci-readiness.md) · [Приёмка 2.4](validation/step-2.4.md).
 
 **Запуск с нуля.** Нужны работающий local Docker Engine/Compose и закреплённые [инструменты](development.md). Из checkout:
 
@@ -25,7 +25,7 @@ uv run --locked python scripts/stack.py stop --project finsight-step03 --wsl Sha
 
 WSL --exec сохраняет аргументы и не передаёт пути через shell; conversion выполняется wslpath. CLI явно передаёт в WSL только проверенный FINSIGHT_WEB_PORT; остальные Windows environment variables туда автоматически не переносятся. Standalone WSL Engine должен оставаться запущенным (при необходимости оставить активный WSL terminal). Это не исправление Docker Desktop и не Shannon pentest. CLI отклоняет remote Docker endpoints и project, уже принадлежащий другому checkout. Project name одного окружения сохранять: другое имя создаёт другие volumes, а не переносит прежние данные.
 
-**Что запускается.** Auth-edge принимает запросы сайта и направляет разрешённые маршруты авторизации, управления сотрудниками, загрузки и предпросмотра CSV в FastAPI. Web использует Next standalone и приватный origin http://api:8000 для health. Worker использует тот же Python runtime и lockfile, prefork и реальную probe. Migrate применяет Alembic head 0009 перед запуском API и worker. PostgreSQL, Redis и private SeaweedFS сохраняют данные в named volumes. [Host override](../infra/docker/compose.host.yaml) предоставляет отдельный opt-in доступ к DB и Redis для host-side tests.
+**Что запускается.** Auth-edge направляет разрешённые маршруты авторизации, управления сотрудниками и работы с CSV в FastAPI. Web использует Next standalone и приватный origin http://api:8000 для health. Worker использует тот же Python runtime и lockfile, prefork и реальную probe. Migrate применяет Alembic head 0010 перед запуском API и worker. PostgreSQL, Redis и private SeaweedFS сохраняют данные в named volumes. [Host override](../infra/docker/compose.host.yaml) предоставляет отдельный opt-in доступ к DB и Redis для host-side tests.
 
 Root Config различает host/compose; 0.0.0.0 допустим только внутри compose profile. Browser не получает FINSIGHT_API_URL или secret files; backend credentials не передаются web. DB/queue/S3 file settings централизованы, а SDK adapters получают явные settings. API/worker mounts содержат runtime-password, queue-password, storage_credentials; migrator/bootstrap passwords им не выдаются. Worker /tmp теперь 64 MiB, что соответствует bounded 25 MiB staging текущего storage adapter.
 

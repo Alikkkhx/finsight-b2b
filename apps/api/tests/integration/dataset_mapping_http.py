@@ -1,0 +1,450 @@
+"""Mapping revisions through HTTP, PostgreSQL, and the verified CSV source in S3."""
+
+import re
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack
+from io import BytesIO
+from ipaddress import IPv6Address
+from threading import Barrier
+from uuid import UUID, uuid4
+
+import pytest
+from app.core.config import Settings
+from app.db.tenant import tenant_transaction
+from app.main import create_app
+from app.storage.adapter import ObjectKey
+from dataset_upload_http import (
+    add_staff,
+    assert_blob,
+    assert_error,
+    audit_fault,
+    audit_for_requests,
+    login,
+    rows,
+    successful_upload,
+    upload,
+)
+from dataset_upload_http import live_upload as live_upload
+from fastapi.testclient import TestClient
+from sqlalchemy import text
+
+DIRECT_ORIGIN = "https://mapping-test.example"
+SOURCE_COLUMNS = (
+    ("Событие", "event_key"),
+    ("Договор", "loan_key"),
+    ("Заявка", "application_key"),
+    ("Время", "disbursement_at"),
+    ("Сумма", "amount"),
+    ("Валюта", "currency"),
+    ("Статус", "status"),
+)
+CSV_HEADER = (";".join(source for source, _ in SOURCE_COLUMNS) + "\n").encode()
+PRIVATE_VALUE = "SYNTHETIC-PRIVATE-ROW"
+CSV_BODY = (f"{PRIVATE_VALUE};L-001;A-001;2026-10-01T09:15:00;2500,00;KZT;posted\n").encode()
+MAPPING_CSV = CSV_HEADER + CSV_BODY
+DEFAULT_TRANSFORMS = {
+    "trim": False,
+    "decimal_separator": None,
+    "datetime_format": None,
+    "source_timezone": None,
+}
+FIELD_RULES = {
+    "amount": {"decimal_separator": ","},
+    "disbursement_at": {"datetime_format": "iso_local", "source_timezone": "Asia/Almaty"},
+}
+
+
+@pytest.fixture
+def direct_clients():
+    settings = Settings(
+        environment="test",
+        auth_public_origin=DIRECT_ORIGIN,
+        auth_insecure_local=False,
+        auth_edge_peer=None,
+    )
+    with ExitStack() as stack:
+
+        def new_client():
+            # Each app has its own file slot and IPv6 admission budget, with real PG and S3.
+            peer = str(
+                IPv6Address(int(IPv6Address("2001:db8::")) | (uuid4().int & ((1 << 96) - 1)))
+            )
+            return stack.enter_context(
+                TestClient(create_app(settings), base_url=DIRECT_ORIGIN, client=(peer, 50000))
+            )
+
+        yield new_client
+
+
+def upload_source(client, headers, bank, *, branch=None, payload=MAPPING_CSV, kind="disbursements"):
+    return successful_upload(
+        upload(
+            client,
+            headers,
+            branch=bank.branch if branch is None else branch,
+            key=str(uuid4()),
+            payload=payload,
+            kind=kind,
+        ),
+        payload,
+        1,
+    )
+
+
+def mapping_path(original):
+    return f"/api/v1/datasets/{original['dataset_id']}/mapping"
+
+
+def mapping_request(original, expected=None):
+    return {
+        "dataset_version_id": original["dataset_version_id"],
+        "expected_mapping_version": expected,
+        "delimiter": "semicolon",
+        "columns": [
+            {"source_column": source, "target_field": target} | FIELD_RULES.get(target, {})
+            for source, target in SOURCE_COLUMNS
+        ],
+    }
+
+
+def with_column(request, field, **changes):
+    return request | {
+        "columns": [
+            column | changes if column["target_field"] == field else column
+            for column in request["columns"]
+        ]
+    }
+
+
+def save_mapping(client, headers, original, request):
+    return client.put(mapping_path(original), headers=headers, json=request)
+
+
+def read_mapping(client, original, mapping_version):
+    return client.get(
+        mapping_path(original),
+        params={
+            "dataset_version_id": original["dataset_version_id"],
+            "mapping_version": mapping_version,
+        },
+    )
+
+
+def assert_mapping(response, original, ordinal, request):
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    data = response.json()
+    assert re.fullmatch("[0-9a-f]{64}", data["checksum"])
+    assert data == {
+        "dataset_id": original["dataset_id"],
+        "dataset_version_id": original["dataset_version_id"],
+        "mapping_id": str(UUID(data["mapping_id"])),
+        "mapping_version": ordinal,
+        "schema_version": 1,
+        "checksum": data["checksum"],
+        "delimiter": request["delimiter"],
+        "columns": sorted(
+            [DEFAULT_TRANSFORMS | column for column in request["columns"]],
+            key=lambda column: column["target_field"],
+        ),
+    }
+    assert PRIVATE_VALUE not in response.text
+    return data
+
+
+def mapping_count(owner, bank):
+    with tenant_transaction(owner, bank.id) as connection:
+        return connection.scalar(
+            text("SELECT count(*) FROM app.dataset_mappings WHERE organization_id=:org"),
+            {"org": bank.id},
+        )
+
+
+def test_mapping_revisions_are_immutable_and_retry_the_same_predecessor(
+    live_upload, direct_clients
+):
+    owner, store, _, bank, _ = live_upload
+    own = bank()
+    admin = direct_clients()
+    headers = login(admin, DIRECT_ORIGIN, own)
+    original = upload_source(admin, headers, own)
+    versions = rows(owner, own, "dataset_versions")
+    (source,) = versions
+    (dataset,) = rows(owner, own, "datasets")
+    key = ObjectKey(source["storage_key"])
+    first_request = mapping_request(original)
+    assert_error(read_mapping(admin, original, 1), 404, "NOT_FOUND")
+
+    first_response = save_mapping(admin, headers, original, first_request)
+    first = assert_mapping(first_response, original, 1, first_request)
+    first_reordered = first_request | {"columns": first_request["columns"][::-1]}
+    first_replay = save_mapping(admin, headers, original, first_reordered)
+    assert assert_mapping(first_replay, original, 1, first_request) == first
+    noop = save_mapping(admin, headers, original, first_request | {"expected_mapping_version": 1})
+    assert assert_mapping(noop, original, 1, first_request) == first
+
+    second_request = with_column(
+        first_request | {"expected_mapping_version": 1},
+        "disbursement_at",
+        datetime_format="iso_local",
+        source_timezone="UTC",
+    )
+    second_response = save_mapping(admin, headers, original, second_request)
+    second = assert_mapping(second_response, original, 2, second_request)
+    assert second["mapping_id"] != first["mapping_id"]
+    assert second["checksum"] != first["checksum"]
+    historical_replay = save_mapping(admin, headers, original, first_request)
+    assert assert_mapping(historical_replay, original, 1, first_request) == first
+    stale = save_mapping(
+        admin, headers, original, with_column(second_request, "amount", decimal_separator=".")
+    )
+    assert_error(stale, 409, "MAPPING_VERSION_CONFLICT")
+
+    next_request = second_request | {"expected_mapping_version": 2}
+    racers = (direct_clients(), direct_clients())
+    for racer in racers:
+        racer.cookies.update(admin.cookies)
+    contenders = (
+        with_column(next_request, "currency", trim=True),
+        with_column(next_request, "status", trim=True),
+    )
+    barrier = Barrier(2, timeout=5)
+
+    def race(index):
+        barrier.wait()
+        return save_mapping(racers[index], headers, original, contenders[index])
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        responses = tuple(pool.map(race, (0, 1)))
+    (winner,) = [index for index, response in enumerate(responses) if response.status_code == 200]
+    third_response = responses[winner]
+    third_request = contenders[winner]
+    third = assert_mapping(third_response, original, 3, third_request)
+    rejected = responses[1 - winner]
+    assert_error(rejected, 409, "MAPPING_VERSION_CONFLICT")
+    assert mapping_count(owner, own) == 3
+
+    assert_blob(store, key, MAPPING_CSV)
+    store.delete(key)
+    try:
+        for ordinal, saved, config in (
+            (1, first, first_request),
+            (2, second, second_request),
+            (3, third, third_request),
+        ):
+            assert (
+                assert_mapping(read_mapping(admin, original, ordinal), original, ordinal, config)
+                == saved
+            )
+        assert_error(read_mapping(admin, original, 4), 404, "NOT_FOUND")
+    finally:
+        store.put(key, BytesIO(MAPPING_CSV), content_type="text/csv")
+    assert rows(owner, own, "dataset_versions") == versions
+
+    writes = {
+        UUID(response.headers["x-request-id"]): UUID(saved["mapping_id"])
+        for response, saved in (
+            (first_response, first),
+            (second_response, second),
+            (third_response, third),
+        )
+    }
+    events = audit_for_requests(owner, own, writes)
+    assert len(events) == 3
+    assert {event["request_id"] for event in events} == writes.keys()
+    for event in events:
+        assert dict(event) == {
+            "organization_id": own.id,
+            "actor_kind": "user",
+            "actor_id": dataset["uploaded_by"],
+            "branch_id": own.branch,
+            "action": "dataset.map",
+            "resource_type": "dataset_mapping",
+            "resource_id": writes[event["request_id"]],
+            "outcome": "succeeded",
+            "request_id": event["request_id"],
+            "metadata": {"changed_fields": []},
+        }
+    replays = tuple(
+        UUID(response.headers["x-request-id"])
+        for response in (first_replay, noop, historical_replay, stale, rejected)
+    )
+    assert not audit_for_requests(owner, own, replays)
+
+
+def test_mapping_rejects_invalid_configs_sources_and_failed_audit(live_upload, direct_clients):
+    owner, store, _, bank, _ = live_upload
+    own = bank()
+    admin = direct_clients()
+    headers = login(admin, DIRECT_ORIGIN, own)
+    original = upload_source(admin, headers, own)
+    (source,) = rows(owner, own, "dataset_versions")
+    key = ObjectKey(source["storage_key"])
+    request = mapping_request(original)
+    invalid_configs = (
+        {key: value for key, value in request.items() if key != "expected_mapping_version"},
+        request | {"expected_mapping_version": 0},
+        request | {"expected_mapping_version": True},
+        request | {"columns": request["columns"][:-1]},
+        request | {"delimiter": "pipe"},
+        with_column(request, "loan_key", target_field="event_key"),
+        with_column(request, "loan_key", source_column="Событие"),
+        with_column(request, "status", target_field="customer_id"),
+        with_column(request, "status", decimal_separator=","),
+        with_column(request, "amount", decimal_separator="auto"),
+        with_column(request, "amount", decimal_separator=None),
+        with_column(request, "disbursement_at", datetime_format="ru_local", source_timezone=None),
+        with_column(
+            request, "disbursement_at", datetime_format="iso8601_offset", source_timezone="UTC"
+        ),
+        with_column(
+            request, "disbursement_at", datetime_format="iso_local", source_timezone="Etc/GMT-9"
+        ),
+        with_column(request, "amount", expression="select 1"),
+    )
+    for invalid in invalid_configs:
+        response = save_mapping(admin, headers, original, invalid)
+        assert_error(response, 422, "VALIDATION_ERROR")
+        assert PRIVATE_VALUE not in response.text and "select 1" not in response.text
+    missing_column = save_mapping(
+        admin, headers, original, with_column(request, "amount", source_column="Отсутствует")
+    )
+    assert_error(missing_column, 422, "MAPPING_SOURCE_COLUMN_MISSING")
+    invalid_original = upload_source(
+        admin, headers, own, payload=CSV_HEADER + CSV_BODY * 21 + b'A;"UNTERMINATED-PRIVATE'
+    )
+    response = save_mapping(admin, headers, invalid_original, mapping_request(invalid_original))
+    assert_error(response, 422, "INVALID_CSV")
+    assert "UNTERMINATED-PRIVATE" not in response.text
+    unsupported = upload_source(admin, headers, own, kind="applications")
+    response = save_mapping(admin, headers, unsupported, mapping_request(unsupported))
+    assert_error(response, 422, "UNSUPPORTED_MAPPING_SCHEMA")
+
+    store.delete(key)
+    unavailable = save_mapping(admin, headers, original, request)
+    assert_error(unavailable, 503, "MAPPING_UNAVAILABLE")
+    store.put(key, BytesIO(MAPPING_CSV.replace(b"2500,00", b"1000,00")), content_type="text/csv")
+    mismatch = save_mapping(admin, headers, original, request)
+    assert_error(mismatch, 409, "DATASET_SOURCE_MISMATCH")
+    assert PRIVATE_VALUE not in mismatch.text and key.value not in mismatch.text
+    store.delete(key)
+    store.put(key, BytesIO(MAPPING_CSV), content_type="text/csv")
+    assert mapping_count(owner, own) == 0
+
+    with audit_fault(owner, own, action="dataset.map"):
+        failed_audit = save_mapping(admin, headers, original, request)
+        assert_error(failed_audit, 503, "MAPPING_UNAVAILABLE")
+    assert_error(read_mapping(admin, original, 1), 404, "NOT_FOUND")
+    assert mapping_count(owner, own) == 0
+    assert not audit_for_requests(owner, own, (UUID(failed_audit.headers["x-request-id"]),))
+    success = save_mapping(admin, headers, original, request)
+    assert_mapping(success, original, 1, request)
+    assert mapping_count(owner, own) == 1
+    assert source in rows(owner, own, "dataset_versions")
+    assert_blob(store, key, MAPPING_CSV)
+
+
+def test_mapping_enforces_exact_scope_and_csrf_without_requiring_row_access(
+    live_upload, direct_clients
+):
+    owner, _, origin, bank, client = live_upload
+    own, foreign = bank(), bank()
+    admin, analyst, anonymous = (client() for _ in range(3))
+    headers = login(admin, origin, own)
+    analyst_email, analyst_id = add_staff(admin, headers, own, "bank_analyst")
+    viewer_email, viewer_id = add_staff(admin, headers, own, "viewer")
+    analyst_headers = login(analyst, origin, own, email=analyst_email)
+    hidden_branch = uuid4()
+    with tenant_transaction(owner, own.id) as connection:
+        connection.execute(
+            text(
+                "INSERT INTO app.branches(id,organization_id,branch_code,name,status) "
+                "VALUES(:id,:org,'18','Synthetic hidden mapping branch','active')"
+            ),
+            {"id": hidden_branch, "org": own.id},
+        )
+    visible = upload_source(admin, headers, own)
+    hidden = upload_source(admin, headers, own, branch=hidden_branch)
+    wrong_parent = upload_source(admin, headers, own)
+    assert_mapping(
+        save_mapping(admin, headers, hidden, mapping_request(hidden)),
+        hidden,
+        1,
+        mapping_request(hidden),
+    )
+    assert_mapping(
+        save_mapping(admin, headers, wrong_parent, mapping_request(wrong_parent)),
+        wrong_parent,
+        1,
+        mapping_request(wrong_parent),
+    )
+    assert_error(read_mapping(anonymous, visible, 1), 401, "UNAUTHENTICATED")
+    assert anonymous.post(mapping_path(visible)).status_code == 404
+    request = mapping_request(visible)
+    for bad_headers in (
+        {"Origin": origin},
+        analyst_headers | {"Origin": "https://foreign.invalid"},
+    ):
+        assert_error(save_mapping(analyst, bad_headers, visible, request), 403, "FORBIDDEN")
+    first = assert_mapping(
+        save_mapping(analyst, analyst_headers, visible, request), visible, 1, request
+    )
+    assert assert_mapping(read_mapping(analyst, visible, 1), visible, 1, request) == first
+    assert_error(
+        analyst.get(
+            mapping_path(visible), params={"dataset_version_id": visible["dataset_version_id"]}
+        ),
+        422,
+        "VALIDATION_ERROR",
+    )
+    assert_error(
+        analyst.get(mapping_path(visible), params={"mapping_version": 1}), 422, "VALIDATION_ERROR"
+    )
+
+    # The foreign and Viewer sessions use a separate test peer to stay within edge budgets.
+    direct = direct_clients()
+    foreign_headers = login(direct, DIRECT_ORIGIN, foreign)
+    external = upload_source(direct, foreign_headers, foreign)
+    external_request = mapping_request(external)
+    assert_mapping(
+        save_mapping(direct, foreign_headers, external, external_request),
+        external,
+        1,
+        external_request,
+    )
+    viewer = direct_clients()
+    viewer_headers = login(viewer, DIRECT_ORIGIN, own, email=viewer_email)
+    rejected_reads = read_mapping(viewer, visible, 1)
+    rejected_writes = save_mapping(viewer, viewer_headers, visible, request)
+    assert_error(rejected_reads, 403, "FORBIDDEN")
+    assert_error(rejected_writes, 403, "FORBIDDEN")
+    denials = {
+        UUID(response.headers["x-request-id"]): viewer_id
+        for response in (rejected_reads, rejected_writes)
+    }
+    wrong_version = visible | {"dataset_version_id": wrong_parent["dataset_version_id"]}
+    for target in (hidden, external, wrong_version):
+        for response in (
+            read_mapping(analyst, target, 1),
+            save_mapping(analyst, analyst_headers, target, mapping_request(target)),
+        ):
+            assert_error(response, 404, "NOT_FOUND")
+            assert PRIVATE_VALUE not in response.text and "Событие" not in response.text
+            denials[UUID(response.headers["x-request-id"])] = analyst_id
+    events = audit_for_requests(owner, own, denials)
+    assert len(events) == len(denials)
+    assert {event["request_id"] for event in events} == denials.keys()
+    for event in events:
+        assert dict(event) == {
+            "organization_id": own.id,
+            "actor_kind": "user",
+            "actor_id": denials[event["request_id"]],
+            "branch_id": None,
+            "action": "access.check",
+            "resource_type": "organization",
+            "resource_id": own.id,
+            "outcome": "denied",
+            "request_id": event["request_id"],
+            "metadata": {"changed_fields": [], "reason_code": "NOT_AUTHORIZED"},
+        }
+    assert not audit_for_requests(owner, foreign, denials)
