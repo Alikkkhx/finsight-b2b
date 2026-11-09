@@ -13,7 +13,7 @@
     "check:types": "tsc --project tsconfig.tools.json",
     "check:python": "uv run --locked ruff check . && uv run --locked ruff format --check .",
     "check:docs": "uv run --locked python docs/validation/check_documents.py",
-    "check:db": "uv run --locked pytest apps/api/tests/test_database.py apps/api/tests/test_tenant_database.py apps/api/tests/test_user_database.py apps/api/tests/test_audit_database.py apps/api/tests/test_access_database.py apps/api/tests/test_bootstrap_database.py apps/api/tests/test_sessions_database.py apps/api/tests/test_http_auth_database.py apps/api/tests/test_staff_http_database.py -q -W error",
+    "check:db": "uv run --locked pytest apps/api/tests/test_database.py apps/api/tests/test_tenant_database.py apps/api/tests/test_user_database.py apps/api/tests/test_audit_database.py apps/api/tests/test_access_database.py apps/api/tests/test_bootstrap_database.py apps/api/tests/test_sessions_database.py apps/api/tests/test_http_auth_database.py apps/api/tests/test_staff_http_database.py apps/api/tests/test_dataset_database.py -q -W error",
     "check:sessions": "uv run --locked pytest apps/api/tests/test_sessions.py -q -W error",
     "bootstrap": "uv run --locked python scripts/bootstrap_organization.py",
     "check:bootstrap": "uv run --locked pytest apps/api/tests/test_bootstrap.py -q -W error",
