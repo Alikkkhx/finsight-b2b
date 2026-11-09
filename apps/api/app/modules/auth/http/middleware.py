@@ -26,6 +26,7 @@ class RoutePolicy:
 
 
 DIRECTORY_READ = RoutePolicy("me_ip", query_keys=frozenset({"limit", "after"}))
+PREVIEW_READ = RoutePolicy("me_ip", query_keys=frozenset({"dataset_version_id", "delimiter"}))
 UPLOAD_QUERY = frozenset({"branch_id", "kind", "file_name", "dataset_id"})
 CSV_CONTENT_TYPE = re.compile(
     r'text/csv(?:[ \t]*;[ \t]*charset[ \t]*=[ \t]*(?:utf-8|"utf-8"))?',
@@ -46,6 +47,7 @@ ROUTES = {
     ),
 }
 STAFF_ITEM = re.compile(r"/api/v1/users/[^/]+/(access|deactivate)")
+DATASET_PREVIEW = re.compile(r"/api/v1/datasets/[^/]+/preview")
 STAFF_WRITES = {
     ("PUT", "access"): RoutePolicy("me_ip", json_limit=65536),
     ("POST", "deactivate"): RoutePolicy("me_ip", json_limit=8192),
@@ -57,6 +59,8 @@ def route_policy(method: str, path: str) -> RoutePolicy | None:
     if policy is not None:
         return policy
     # Guard every parameter spelling accepted by the API router, including invalid UUIDs.
+    if method == "GET" and DATASET_PREVIEW.fullmatch(path):
+        return PREVIEW_READ
     match = STAFF_ITEM.fullmatch(path)
     return STAFF_WRITES.get((method, match[1])) if match is not None else None
 

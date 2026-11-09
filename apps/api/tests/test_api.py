@@ -224,6 +224,7 @@ def test_openapi_describes_only_implemented_contracts(settings):
         "/health/ready",
         "/api/v1/branches",
         "/api/v1/datasets/uploads",
+        "/api/v1/datasets/{dataset_id}/preview",
         "/api/v1/users",
         "/api/v1/users/{user_id}/access",
         "/api/v1/users/{user_id}/deactivate",
@@ -253,6 +254,37 @@ def test_openapi_describes_only_implemented_contracts(settings):
         if parameter["in"] == "query"
     } == {"branch_id": True, "kind": True, "file_name": True, "dataset_id": False}
     assert {"201", "409", "413", "415", "422", "503"} <= operation["responses"].keys()
+    preview = schema["paths"]["/api/v1/datasets/{dataset_id}/preview"]
+    assert set(preview) == {"get"}
+    operation = preview["get"]
+    assert operation["security"] == [{"SessionCookie": []}]
+    assert {
+        (parameter["in"], parameter["name"]): parameter["required"]
+        for parameter in operation["parameters"]
+    } == {
+        ("path", "dataset_id"): True,
+        ("query", "dataset_version_id"): True,
+        ("query", "delimiter"): True,
+    }
+    assert "requestBody" not in operation
+    delimiter = next(param for param in operation["parameters"] if param["name"] == "delimiter")
+    assert set(delimiter["schema"]["enum"]) == {"comma", "semicolon", "tab"}
+    for code in ("400", "401", "403", "404", "409", "422", "429", "503"):
+        assert operation["responses"][code]["content"]["application/json"]["schema"] == {
+            "$ref": "#/components/schemas/ErrorResponse"
+        }
+    response_ref = operation["responses"]["200"]["content"]["application/json"]["schema"]["$ref"]
+    result_schema = schema["components"]["schemas"][response_ref.rsplit("/", 1)[1]]
+    assert set(result_schema["required"]) == {
+        "dataset_id",
+        "dataset_version_id",
+        "delimiter",
+        "columns",
+        "row_count",
+        "rows",
+        "cells_truncated",
+    }
+    assert {"type": "null"} in result_schema["properties"]["rows"]["anyOf"]
     for operation, method in (("access", "put"), ("deactivate", "post")):
         item = schema["paths"]["/api/v1/users/{user_id}/" + operation][method]
         assert item["security"] == [{"SessionCookie": []}]

@@ -12,4 +12,6 @@ Revision 0004 добавляет пять roles/grants tables с composite ident
 
 Ревизия 0007 создаёт `datasets` и `dataset_versions` с составными ссылками, ENABLE/FORCE RLS и SELECT/INSERT для runtime. Downgrade до 0006 проверяет, что обе таблицы пусты во всех организациях, и удаляет их только в этом случае. [ADR-0026](../../../../docs/decisions/0026-dataset-metadata.md).
 
-Текущий head 0008 добавляет `dataset_uploads` и событие `dataset.upload`. Downgrade до 0007 отклоняется при занятых таблицах, резервах или аудите загрузки. [ADR-0027](../../../../docs/decisions/0027-csv-upload.md).
+Ревизия 0008 добавляет `dataset_uploads` и событие `dataset.upload`. Downgrade до 0007 отклоняется при занятых таблицах, резервах или аудите загрузки. [ADR-0027](../../../../docs/decisions/0027-csv-upload.md).
+
+Текущий head 0009 добавляет `dataset.preview`. Downgrade до 0008 отклоняется при занятой таблице аудита или наличии истории предпросмотров в любой организации. [ADR-0028](../../../../docs/decisions/0028-csv-preview.md).

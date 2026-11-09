@@ -135,7 +135,7 @@ async def upload_dataset_csv(
     check_access_csrf(request, token)
     resources = request.app.state.auth_resources
     request_id = request.state.request_id
-    slots = request.app.state.upload_slots
+    slots = request.app.state.dataset_file_slots
     try:
         command = UploadCommand(
             branch_id=branch_id,

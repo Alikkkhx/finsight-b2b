@@ -7,6 +7,7 @@ import shutil
 import tempfile
 from dataclasses import dataclass
 from enum import StrEnum
+from time import monotonic
 from typing import BinaryIO
 from urllib.parse import urlsplit
 from uuid import UUID, uuid4
@@ -33,6 +34,7 @@ class StorageCode(StrEnum):
     ACCESS_DENIED = "STORAGE_ACCESS_DENIED"
     NOT_FOUND = "OBJECT_NOT_FOUND"
     TOO_LARGE = "OBJECT_TOO_LARGE"
+    TIMEOUT = "OBJECT_READ_TIMEOUT"
     INTEGRITY = "OBJECT_INTEGRITY_FAILED"
     INVALID_KEY = "INVALID_OBJECT_KEY"
     INVALID_CONTENT_TYPE = "INVALID_CONTENT_TYPE"
@@ -44,6 +46,11 @@ class StorageError(RuntimeError):
     def __init__(self, code: StorageCode):
         self.code = code
         super().__init__(code.value)
+
+
+def _check_read_deadline(deadline: float | None) -> None:
+    if deadline is not None and monotonic() >= deadline:
+        raise StorageError(StorageCode.TIMEOUT)
 
 
 @dataclass(frozen=True)
@@ -201,7 +208,10 @@ class S3ObjectStore:
             )
         return ObjectInfo(size, digest.hexdigest(), content_type)
 
-    def get(self, key: ObjectKey, destination: BinaryIO) -> ObjectInfo:
+    def get(
+        self, key: ObjectKey, destination: BinaryIO, *, deadline: float | None = None
+    ) -> ObjectInfo:
+        _check_read_deadline(deadline)
         response = self._call("get_object", key)
         body = response["Body"]
         try:
@@ -210,11 +220,13 @@ class S3ObjectStore:
             size = 0
             with tempfile.TemporaryFile() as staged:
                 while chunk := body.read(CHUNK):
+                    _check_read_deadline(deadline)
                     size += len(chunk)
                     if size > self.settings.s3_max_object_bytes:
                         raise StorageError(StorageCode.TOO_LARGE)
                     digest.update(chunk)
                     staged.write(chunk)
+                _check_read_deadline(deadline)
                 if size != info.size or digest.hexdigest() != info.sha256:
                     raise StorageError(StorageCode.INTEGRITY)
                 staged.seek(0)

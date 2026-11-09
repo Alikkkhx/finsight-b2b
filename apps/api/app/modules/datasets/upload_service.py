@@ -10,11 +10,12 @@ from sqlalchemy import func, insert, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.modules.audit.schemas import AuditEvent, AuditMetadata
-from app.modules.audit.service import AuditWriteError, record_denial, record_success
+from app.modules.audit.schemas import AuditEvent
+from app.modules.audit.service import AuditWriteError, record_success
 from app.modules.auth.sessions.schemas import AuthenticatedContext
 from app.modules.auth.sessions.service import authenticated_transaction
 from app.modules.branches.models import Branch
+from app.modules.datasets.audit import record_dataset_denial
 from app.modules.datasets.models import Dataset, DatasetVersion
 from app.modules.datasets.upload_models import DatasetUpload
 from app.modules.datasets.upload_schemas import UploadCommand, UploadResponse
@@ -66,21 +67,7 @@ def _upload_transaction(engine, access_token, codec, command, request_id):
             yield context
     except UploadError as error:
         if access is not None and error.status in (403, 404):
-            # A hidden target must not become a reference in the requester's journal.
-            record_denial(
-                engine,
-                AuditEvent(
-                    organization_id=access.organization_id,
-                    actor_kind="user",
-                    actor_id=access.user_id,
-                    action="access.check",
-                    resource_type="organization",
-                    resource_id=access.organization_id,
-                    outcome="denied",
-                    request_id=request_id,
-                    metadata=AuditMetadata(reason_code="NOT_AUTHORIZED"),
-                ),
-            )
+            record_dataset_denial(engine, access, request_id)
         raise
 
 

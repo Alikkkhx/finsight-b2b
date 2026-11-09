@@ -46,6 +46,7 @@ class AuditEvent(AuditPayload):
         "session.revoke",
         "session.reuse",
         "dataset.upload",
+        "dataset.preview",
     ]
     resource_type: Literal["user", "organization", "branch", "session", "dataset_version"]
     resource_id: UUID
@@ -69,7 +70,7 @@ class AuditEvent(AuditPayload):
                 or self.metadata != AuditMetadata()
             ):
                 raise ValueError("Session event is inconsistent")
-        elif self.action == "dataset.upload":
+        elif self.action in ("dataset.upload", "dataset.preview"):
             if (
                 self.outcome != "succeeded"
                 or self.resource_type != "dataset_version"
@@ -77,7 +78,7 @@ class AuditEvent(AuditPayload):
                 or self.branch_id is None
                 or self.metadata != AuditMetadata()
             ):
-                raise ValueError("Dataset upload event is inconsistent")
+                raise ValueError("Dataset event is inconsistent")
         elif (
             self.outcome != "succeeded"
             or self.resource_type != "user"

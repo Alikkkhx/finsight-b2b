@@ -121,7 +121,7 @@ def login(client, origin, bank, *, email=None):
     return mutation_headers(client, origin)
 
 
-def add_staff(client, headers, bank, role):
+def add_staff(client, headers, bank, role, *, permissions=()):
     email = f"{role}@example.com"
     response = client.post(
         "/api/v1/users",
@@ -133,7 +133,7 @@ def add_staff(client, headers, bank, role):
                 "roles": [role],
                 "scope_mode": "assigned",
                 "branch_ids": [str(bank.branch)],
-                "permissions": [],
+                "permissions": list(permissions),
             },
         },
     )
@@ -466,20 +466,21 @@ def test_upload_concurrent_replay_produces_one_version_and_blob(live_upload):
 
 
 @contextmanager
-def audit_fault(owner, bank):
-    name = "upload_audit_fault_" + uuid4().hex
+def audit_fault(owner, bank, *, action="dataset.upload"):
+    assert action in {"dataset.upload", "dataset.preview"}
+    name = "dataset_audit_fault_" + uuid4().hex
     with owner.begin() as c:
         c.execute(text("SET LOCAL lock_timeout='3s'"))
         c.execute(
             text(
                 f"CREATE FUNCTION app.{name}() RETURNS trigger LANGUAGE plpgsql AS $$ "
-                "BEGIN RAISE EXCEPTION 'Synthetic upload audit fault'; END $$"
+                "BEGIN RAISE EXCEPTION 'Synthetic dataset audit fault'; END $$"
             )
         )
         c.execute(
             text(
                 f"CREATE TRIGGER {name} BEFORE INSERT ON app.audit_logs FOR EACH ROW "
-                f"WHEN (NEW.organization_id='{bank.id}'::uuid AND NEW.action='dataset.upload') "
+                f"WHEN (NEW.organization_id='{bank.id}'::uuid AND NEW.action='{action}') "
                 f"EXECUTE FUNCTION app.{name}()"
             )
         )

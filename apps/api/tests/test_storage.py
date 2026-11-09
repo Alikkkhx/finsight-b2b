@@ -137,6 +137,29 @@ def test_get_verifies_before_exposing_content(store, corrupt):
     assert raw_stream.closed
 
 
+def test_get_deadline_does_not_expose_partial_content_and_closes_body(store, monkeypatch):
+    ticks = iter((1.0, 2.0))
+    monkeypatch.setattr("app.storage.adapter.monotonic", lambda: next(ticks))
+    payload = b"stored content"
+    stream = io.BytesIO(payload)
+    with Stubber(store._client) as stub:
+        stub.add_response(
+            "get_object",
+            {
+                "Body": StreamingBody(stream, len(payload)),
+                "ContentLength": len(payload),
+                "ContentType": "text/csv",
+                "Metadata": {"sha256": hashlib.sha256(payload).hexdigest()},
+            },
+        )
+        output = io.BytesIO()
+        with pytest.raises(StorageError) as failure:
+            store.get(ObjectKey.probe(), output, deadline=2.0)
+        assert failure.value.code == StorageCode.TIMEOUT
+        assert output.getvalue() == b""
+    assert stream.closed
+
+
 @pytest.mark.parametrize(
     ("size", "metadata", "expected"),
     [(1025, {"sha256": "0" * 64}, StorageCode.TOO_LARGE), (1, {}, StorageCode.INTEGRITY)],

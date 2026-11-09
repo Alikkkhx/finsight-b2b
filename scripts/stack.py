@@ -128,6 +128,7 @@ def main():
                 "pytest",
                 "apps/api/tests/integration/auth_http.py",
                 "apps/api/tests/integration/dataset_upload_http.py",
+                "apps/api/tests/integration/dataset_preview_http.py",
                 "apps/api/tests/integration/staff_http.py",
                 "-q",
                 "-W",

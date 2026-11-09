@@ -41,6 +41,8 @@ class StorageSettings(RuntimeSettings):
 
 
 class Settings(DatabaseSettings, QueueSettings, StorageSettings):
+    csv_preview_max_rows: int = Field(default=100_000, ge=1, le=100_000)
+    csv_preview_max_columns: int = Field(default=64, ge=1, le=64)
     session_key_file: Path = Field(default=Path(".local/auth/access-key"), repr=False)
     auth_public_origin: str = Field(default="https://localhost:3000", repr=False)
     auth_insecure_local: bool = False

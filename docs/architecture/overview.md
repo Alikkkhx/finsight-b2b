@@ -10,6 +10,8 @@
 
 В 2.2 загрузка CSV проходит через проверку доступа к филиалу, резервирование серверного ключа, условный PUT в S3 и транзакцию версии с аудитом. Резерв сохраняет связь с оригиналом между транзакциями. [ADR-0027](../decisions/0027-csv-upload.md).
 
+В 2.3 предпросмотр читает конкретную версию через S3-адаптер и проверяет структуру CSV. Для выдачи результата сервис повторно проверяет доступ и пишет событие аудита. Загрузка и предпросмотр делят один слот временных файлов на процесс API. [ADR-0028](../decisions/0028-csv-preview.md).
+
 Два пользовательских результата: расследовать невыполнение плана выдач и объяснить наблюдаемое изменение числа/доли клиентов с DPD30+. Оба должны воспроизводиться из сохранённых версий без LLM. Сотрудник видит расчёты, источники и границы выводов; система не принимает кредитные решения.
 
 ```mermaid
@@ -68,7 +70,7 @@ Run для нескольких филиалов хранит явный manifes
 
 **Хранение и отказы.** PostgreSQL хранит версии, результаты и job/outbox state. Redis — транспорт/cache. Приватное S3 хранит оригиналы и PDF. Commit job+outbox атомарен; dispatcher/recovery и worker idempotency компенсируют разрыв между БД и брокером. Нет обещания exactly-once delivery. Cancel/complete race разрешается до финального commit.
 
-Текущий storage объём — [private S3 adapter](../storage.md) без business upload/download API. SeaweedFS mini listeners на loopback; отдельный HAProxy TCP boundary открывает только S3 для internal storage network, без host ports. SDK использует typed keys, bounded staging и checksum/conditional write. Namespace не заменяет permissions и ownership по БД, которые вводятся в предметных фазах. [ADR-0014](../decisions/0014-private-object-storage.md).
+Загрузка и предпросмотр используют закрытый S3-адаптер. SeaweedFS mini listeners на loopback. Отдельный HAProxy TCP boundary открывает S3 для internal storage network без host ports. Адаптер использует типизированные ключи, ограниченные временные файлы и проверку SHA-256. Право на версию определяется в PostgreSQL. [Хранилище](../storage.md) · [ADR-0014](../decisions/0014-private-object-storage.md).
 
 Текущий реализованный объём очереди — [technical probe](../queue.md), не будущий business ledger выше. Linux worker использует общий backend image; private Redis ACL, file credential provider, JSON allowlist и bounded task/result settings. Worker health проверяет реальный round-trip, отдельный checks profile проверяет Linux integration. В 0.9 HTTP readiness проверяет PostgreSQL/Redis/S3; [ADR-0015](../decisions/0015-compose-ci-readiness.md) фиксирует network/mount/CI policy. [ADR-0013](../decisions/0013-system-queue.md).
 
