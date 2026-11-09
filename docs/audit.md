@@ -1,6 +1,6 @@
 **Audit foundation — шаг 1.3**
 
-Реализованы [модель](../apps/api/app/modules/audit/models.py), [контракты](../apps/api/app/modules/audit/schemas.py), [writer](../apps/api/app/modules/audit/service.py) и [revision 0003](../apps/api/alembic/versions/0003_audit_trail.py). Решение и ограничения: [ADR-0018](decisions/0018-tenant-audit-trail.md), фактические проверки: [step-1.3](validation/step-1.3.md). Это внутренний tenant-known журнал для последующего подключения identity operations. В 1.4 подключены внутренние audited access services, в 1.5 — user.create/system для [operator bootstrap](bootstrap.md). Login, management endpoints, audit reader и банковские бизнес-события пока отсутствуют.
+Реализованы [модель](../apps/api/app/modules/audit/models.py), [контракты](../apps/api/app/modules/audit/schemas.py), [writer](../apps/api/app/modules/audit/service.py) и [revision 0003](../apps/api/alembic/versions/0003_audit_trail.py). Решение и ограничения: [ADR-0018](decisions/0018-tenant-audit-trail.md), фактические проверки: [step-1.3](validation/step-1.3.md). Это внутренний tenant-known журнал. Подключённые события описаны ниже по шагам.
 
 Запись содержит organization_id, actor_kind и optional actor_id, optional branch_id, action, resource_type/id, outcome, request_id и metadata. UUID события и occurred_at назначает PostgreSQL; runtime не может их передать. Composite FK запрещают ссылаться на actor/branch другой организации. Resource ID обозначает цель или попытку и не удостоверяет существование объекта. Request ID создаёт доверенный caller; он связывает события, но не является уникальным ключом идемпотентности.
 
@@ -23,7 +23,7 @@ Metadata — только changed_fields (до шести уникальных �
 
 **Проверки.** `pnpm check:audit` — offline contracts, входит в `pnpm check`. `pnpm check:db` включает [настоящий PostgreSQL suite](../apps/api/tests/test_audit_database.py) и не пропускается при недоступной БД. В общем Docker environment: `uv run --locked python scripts/stack.py check --project finsight-dev` (на Windows при необходимости `--wsl Shannon` по [run](run.md)). Проверяются роли/прямой SQL, cross-tenant/owner, composite FK, immutable server fields, metadata bypass, atomicity, denial survival и pool/lock cleanup. Миграция применяется `stack.py up`; current head — 0003, drift — Alembic check. Downgrade 0003 удаляет историю аудита и допустим только на отдельном новом disposable sandbox; existing volumes и applied migrations не сбрасывать.
 
-Unknown-organization/platform events, job IDs, multi-branch scopes, дополнительные actions, login success/failure, чтение/retention вводятся отдельными согласованными шагами и forward migrations.
+Unknown-organization/platform events, multi-branch scopes, дополнительные actions и политика чтения и хранения вводятся отдельными согласованными шагами и forward migrations.
 
 В 1.4 [access services](access.md) стали реальными внутренними producers user.update и access.check: assignment/deactivation и success audit атомарны, denial после rollback сохраняется отдельно. Публичные login/admin adapters остаются будущими. Metadata содержит field labels, не before/after ACL snapshots.
 
@@ -34,3 +34,5 @@ Unknown-organization/platform events, job IDs, multi-branch scopes, дополн
 В 2.3 ревизия 0009 добавляет `dataset.preview` для ресурса `dataset_version`. Успешное чтение связывается с сотрудником, филиалом и версией, metadata содержит пустой `changed_fields`. Отказы 403 и 404 записываются в журнал организации сотрудника с общим кодом причины. [ADR-0028](decisions/0028-csv-preview.md).
 
 В 2.4 ревизия 0010 добавляет `dataset.map` для ресурса `dataset_mapping`. Событие связывает новую редакцию с сотрудником и филиалом. В `metadata` хранится пустой `changed_fields`. Аудит записи и редакция сохраняются одной транзакцией. [ADR-0029](decisions/0029-dataset-mappings.md).
+
+В 2.5 ревизия `0011` добавляет `job.queue` для ресурса `job`. Событие содержит идентификаторы задания, сотрудника и филиала. `changed_fields` остаётся пустым. Событие фиксируется вместе с новым заданием и outbox. При точном повторе используется исходная запись аудита. Успешное чтение статуса не пишет событие. Аутентифицированные отказы 403 и 404 записываются отдельно как `access.check` с ресурсом организации сотрудника и кодом `NOT_AUTHORIZED`. Такой отказ не содержит запрошенного идентификатора задания. Ошибка записи отказа приводит к 503. [ADR-0030](decisions/0030-durable-job-storage.md) · [API статуса](api/jobs.md).

@@ -72,6 +72,7 @@ def test_served_schema_matches_generated_snapshot():
         "/api/v1/datasets/uploads",
         "/api/v1/datasets/{dataset_id}/mapping",
         "/api/v1/datasets/{dataset_id}/preview",
+        "/api/v1/jobs/{job_id}",
         "/api/v1/users",
         "/api/v1/users/{user_id}/access",
         "/api/v1/users/{user_id}/deactivate",

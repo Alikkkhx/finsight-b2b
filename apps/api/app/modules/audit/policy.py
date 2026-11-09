@@ -18,11 +18,11 @@ METADATA_CHECK = """COALESCE(
 ACTION_CHECK = (
     "action IN ('user.create','user.update','access.check','session.create',"
     "'session.refresh','session.revoke','session.reuse','dataset.upload','dataset.preview',"
-    "'dataset.map')"
+    "'dataset.map','job.queue')"
 )
 RESOURCE_CHECK = (
     "resource_type IN ('user','organization','branch','session',"
-    "'dataset_version','dataset_mapping')"
+    "'dataset_version','dataset_mapping','job')"
 )
 
 EVENT_CHECK = """COALESCE(
@@ -41,4 +41,7 @@ EVENT_CHECK = """COALESCE(
             AND metadata = '{"changed_fields":[]}'::jsonb
         OR action = 'dataset.map' AND outcome = 'succeeded'
             AND resource_type = 'dataset_mapping' AND actor_kind = 'user' AND branch_id IS NOT NULL
+            AND metadata = '{"changed_fields":[]}'::jsonb
+        OR action = 'job.queue' AND outcome = 'succeeded'
+            AND resource_type = 'job' AND actor_kind = 'user' AND branch_id IS NOT NULL
             AND metadata = '{"changed_fields":[]}'::jsonb), false)"""

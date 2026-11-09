@@ -14,6 +14,8 @@
 
 В 2.4 сервис сопоставления проверяет заголовки того же оригинала и сохраняет декларативные правила выдач в отдельной неизменяемой редакции. Для новой редакции используются ожидаемый номер версии, канонический SHA-256 и общая транзакция записи с аудитом. [ADR-0029](../decisions/0029-dataset-mappings.md).
 
+В 2.5 ревизия `0011` добавляет таблицы заданий, попыток и событий outbox. Внутренний сервис в актуальной авторизованной транзакции сохраняет `parse_file` для конкретной версии CSV в доступном активном филиале. Задание, событие `job.requested` и аудит `job.queue` фиксируются вместе. Edge направляет запрос статуса в FastAPI, который проверяет текущий доступ к филиалу и право владельца задания или администратора организации. [ADR-0030](../decisions/0030-durable-job-storage.md) · [Контракт статуса](../api/jobs.md).
+
 Два пользовательских результата: расследовать невыполнение плана выдач и объяснить наблюдаемое изменение числа/доли клиентов с DPD30+. Оба должны воспроизводиться из сохранённых версий без LLM. Сотрудник видит расчёты, источники и границы выводов; система не принимает кредитные решения.
 
 ```mermaid
@@ -70,11 +72,11 @@ Run для нескольких филиалов хранит явный manifes
 
 Внешние файлы и текстовые labels — данные. LLM использует только явно разрешённые tools/aggregates; ошибки модели возвращают deterministic result. Data detail и pseudo-identifiers не отправляются внешнему провайдеру по умолчанию. Документ renderer получает escaped local HTML/resources и не ходит во внешнюю сеть.
 
-**Хранение и отказы.** PostgreSQL хранит версии, результаты и job/outbox state. Redis — транспорт/cache. Приватное S3 хранит оригиналы и PDF. Commit job+outbox атомарен; dispatcher/recovery и worker idempotency компенсируют разрыв между БД и брокером. Нет обещания exactly-once delivery. Cancel/complete race разрешается до финального commit.
+**Хранение и отказы.** PostgreSQL хранит версии источников и состояние заданий с outbox. Приватное S3 хранит оригиналы. После подключения бизнес-воркера Redis будет служить транспортом, а восстановление публикации и идемпотентность обработки будут учитывать разрыв между БД и брокером. Проектная схема также предусматривает сохранение результатов в PostgreSQL, PDF в S3 и разрешение гонки отмены с завершением до финального commit.
 
 Загрузка и предпросмотр используют закрытый S3-адаптер. SeaweedFS mini listeners на loopback. Отдельный HAProxy TCP boundary открывает S3 для internal storage network без host ports. Адаптер использует типизированные ключи, ограниченные временные файлы и проверку SHA-256. Право на версию определяется в PostgreSQL. [Хранилище](../storage.md) · [ADR-0014](../decisions/0014-private-object-storage.md).
 
-Текущий реализованный объём очереди — [technical probe](../queue.md), не будущий business ledger выше. Linux worker использует общий backend image; private Redis ACL, file credential provider, JSON allowlist и bounded task/result settings. Worker health проверяет реальный round-trip, отдельный checks profile проверяет Linux integration. В 0.9 HTTP readiness проверяет PostgreSQL/Redis/S3; [ADR-0015](../decisions/0015-compose-ci-readiness.md) фиксирует network/mount/CI policy. [ADR-0013](../decisions/0013-system-queue.md).
+В Redis/Celery работает техническая probe. Dispatcher, обработка `parse_file` в worker и автоматическая постановка заданий после операций с CSV относятся к следующим шагам. Linux worker использует общий backend image; private Redis ACL, file credential provider, JSON allowlist и bounded task/result settings. Worker health проверяет реальный round-trip, отдельный checks profile проверяет Linux integration. HTTP readiness проверяет PostgreSQL/Redis/S3. [Очередь](../queue.md) · [ADR-0013](../decisions/0013-system-queue.md) · [ADR-0015](../decisions/0015-compose-ci-readiness.md).
 
 **Развёртывание демо.** Next.js, API и worker плюс PostgreSQL, Redis, SeaweedFS в Compose. Один origin для web/API; инфраструктурные endpoints не публикуются наружу по умолчанию. Runtime/tooling версии закреплены в 0.2, остальные зависимости и image versions проверяются вместе с вводом соответствующих компонентов. Для synthetic local HTTP допустимо явное development исключение; pilot profile потребует TLS, encryption, approved data perimeter и операционные проверки.
 

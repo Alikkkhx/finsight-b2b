@@ -5,6 +5,13 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+_SCOPED_RESOURCES = {
+    "dataset.upload": "dataset_version",
+    "dataset.preview": "dataset_version",
+    "dataset.map": "dataset_mapping",
+    "job.queue": "job",
+}
+
 
 class AuditPayload(BaseModel):
     model_config = ConfigDict(
@@ -48,9 +55,10 @@ class AuditEvent(AuditPayload):
         "dataset.upload",
         "dataset.preview",
         "dataset.map",
+        "job.queue",
     ]
     resource_type: Literal[
-        "user", "organization", "branch", "session", "dataset_version", "dataset_mapping"
+        "user", "organization", "branch", "session", "dataset_version", "dataset_mapping", "job"
     ]
     resource_id: UUID
     outcome: Literal["succeeded", "denied"]
@@ -73,18 +81,15 @@ class AuditEvent(AuditPayload):
                 or self.metadata != AuditMetadata()
             ):
                 raise ValueError("Session event is inconsistent")
-        elif self.action in ("dataset.upload", "dataset.preview", "dataset.map"):
-            expected_resource = (
-                "dataset_mapping" if self.action == "dataset.map" else "dataset_version"
-            )
+        elif self.action in _SCOPED_RESOURCES:
             if (
                 self.outcome != "succeeded"
-                or self.resource_type != expected_resource
+                or self.resource_type != _SCOPED_RESOURCES[self.action]
                 or self.actor_kind != "user"
                 or self.branch_id is None
                 or self.metadata != AuditMetadata()
             ):
-                raise ValueError("Dataset event is inconsistent")
+                raise ValueError("Scoped event is inconsistent")
         elif (
             self.outcome != "succeeded"
             or self.resource_type != "user"

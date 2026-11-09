@@ -29,6 +29,7 @@ DIRECTORY_READ = RoutePolicy("me_ip", query_keys=frozenset({"limit", "after"}))
 PREVIEW_READ = RoutePolicy("me_ip", query_keys=frozenset({"dataset_version_id", "delimiter"}))
 MAPPING_READ = RoutePolicy("me_ip", query_keys=frozenset({"dataset_version_id", "mapping_version"}))
 MAPPING_WRITE = RoutePolicy("me_ip", json_limit=16384)
+JOB_STATUS_READ = RoutePolicy("me_ip")
 UPLOAD_QUERY = frozenset({"branch_id", "kind", "file_name", "dataset_id"})
 CSV_CONTENT_TYPE = re.compile(
     r'text/csv(?:[ \t]*;[ \t]*charset[ \t]*=[ \t]*(?:utf-8|"utf-8"))?',
@@ -51,6 +52,7 @@ ROUTES = {
 STAFF_ITEM = re.compile(r"/api/v1/users/[^/]+/(access|deactivate)")
 DATASET_PREVIEW = re.compile(r"/api/v1/datasets/[^/]+/preview")
 DATASET_MAPPING = re.compile(r"/api/v1/datasets/[^/]+/mapping")
+JOB_STATUS = re.compile(r"/api/v1/jobs/[^/]+")
 STAFF_WRITES = {
     ("PUT", "access"): RoutePolicy("me_ip", json_limit=65536),
     ("POST", "deactivate"): RoutePolicy("me_ip", json_limit=8192),
@@ -66,6 +68,8 @@ def route_policy(method: str, path: str) -> RoutePolicy | None:
         return PREVIEW_READ
     if DATASET_MAPPING.fullmatch(path):
         return {"GET": MAPPING_READ, "PUT": MAPPING_WRITE}.get(method)
+    if method == "GET" and JOB_STATUS.fullmatch(path):
+        return JOB_STATUS_READ
     match = STAFF_ITEM.fullmatch(path)
     return STAFF_WRITES.get((method, match[1])) if match is not None else None
 

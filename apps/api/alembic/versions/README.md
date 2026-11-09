@@ -16,4 +16,6 @@ Revision 0004 добавляет пять roles/grants tables с composite ident
 
 Ревизия 0009 добавляет `dataset.preview`. Downgrade до 0008 отклоняется при занятой таблице аудита или наличии истории предпросмотров в любой организации. [ADR-0028](../../../../docs/decisions/0028-csv-preview.md).
 
-Текущий head 0010 добавляет `dataset_mappings` и `dataset.map`. Downgrade до 0009 отклоняется при занятых таблицах, наличии сопоставлений или истории их аудита в любой организации. [ADR-0029](../../../../docs/decisions/0029-dataset-mappings.md).
+Ревизия 0010 добавляет `dataset_mappings` и `dataset.map`. Downgrade до 0009 отклоняется при занятых таблицах, наличии сопоставлений или истории их аудита в любой организации. [ADR-0029](../../../../docs/decisions/0029-dataset-mappings.md).
+
+Текущий head 0011 добавляет `jobs`, `job_attempts`, `outbox_events` и `job.queue`. Downgrade до 0010 отклоняется при занятости таблиц, наличии заданий, попыток, outbox или истории аудита постановки в любой организации. [ADR-0030](../../../../docs/decisions/0030-durable-job-storage.md).

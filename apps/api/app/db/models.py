@@ -16,6 +16,7 @@ from app.modules.branches.models import Branch
 from app.modules.datasets.mapping_models import DatasetMapping
 from app.modules.datasets.models import Dataset, DatasetVersion
 from app.modules.datasets.upload_models import DatasetUpload
+from app.modules.jobs.models import Job, JobAttempt, OutboxEvent
 from app.modules.organizations.models import Organization
 
 __all__ = [
@@ -28,7 +29,10 @@ __all__ = [
     "DatasetMapping",
     "DatasetUpload",
     "DatasetVersion",
+    "Job",
+    "JobAttempt",
     "Organization",
+    "OutboxEvent",
     "Role",
     "RefreshToken",
     "User",

@@ -226,6 +226,7 @@ def test_openapi_describes_only_implemented_contracts(settings):
         "/api/v1/datasets/uploads",
         "/api/v1/datasets/{dataset_id}/mapping",
         "/api/v1/datasets/{dataset_id}/preview",
+        "/api/v1/jobs/{job_id}",
         "/api/v1/users",
         "/api/v1/users/{user_id}/access",
         "/api/v1/users/{user_id}/deactivate",
@@ -341,3 +342,36 @@ def test_openapi_mapping_requires_explicit_versions_and_write_proof(settings):
     version = request["properties"]["expected_mapping_version"]["anyOf"]
     assert {"type": "null"} in version
     assert any(item["type"] == "integer" and item["minimum"] == 1 for item in version)
+
+
+def test_openapi_job_status_only_exposes_bounded_metadata(settings):
+    schema = create_app(settings).openapi()
+    status = schema["paths"]["/api/v1/jobs/{job_id}"]
+    assert set(status) == {"get"}
+    read = status["get"]
+    assert read["security"] == [{"SessionCookie": []}]
+    assert "requestBody" not in read
+    assert {(param["in"], param["name"]): param["required"] for param in read["parameters"]} == {
+        ("path", "job_id"): True,
+    }
+    for code in ("401", "403", "404", "503"):
+        assert read["responses"][code]["content"]["application/json"]["schema"] == {
+            "$ref": "#/components/schemas/ErrorResponse"
+        }
+    reference = read["responses"]["200"]["content"]["application/json"]["schema"]["$ref"]
+    result = schema["components"]["schemas"][reference.rsplit("/", 1)[1]]
+    assert set(result["required"]) == {
+        "job_id",
+        "kind",
+        "state",
+        "dataset_version_id",
+        "created_at",
+        "started_at",
+        "finished_at",
+        "error_code",
+        "attempts",
+    }
+    attempts = result["properties"]["attempts"]
+    assert attempts["maxItems"] == 3
+    item = schema["components"]["schemas"][attempts["items"]["$ref"].rsplit("/", 1)[1]]
+    assert set(item["required"]) == {"ordinal", "state", "started_at", "finished_at", "error_code"}
