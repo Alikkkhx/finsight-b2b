@@ -4,7 +4,10 @@ import re
 from pathlib import Path
 
 from pydantic import ValidationError
+from redis import Redis
+from redis.backoff import NoBackoff
 from redis.credentials import CredentialProvider
+from redis.retry import Retry
 
 from app.core.config import ConfigurationError, QueueSettings
 
@@ -33,6 +36,18 @@ class QueueCredentials(CredentialProvider):
         if not re.fullmatch(r"[A-Za-z0-9_-]{43,128}", password):
             raise ConfigurationError("Queue credential file is invalid")
         return "finsight_queue", password
+
+
+def broker_client() -> Redis:
+    settings = queue_settings()
+    return Redis(
+        host=settings.redis_host,
+        port=settings.redis_port,
+        credential_provider=QueueCredentials(settings),
+        retry=Retry(NoBackoff(), 0),
+        socket_connect_timeout=2,
+        socket_timeout=2,
+    )
 
 
 def redis_url(settings: QueueSettings, database: int) -> str:

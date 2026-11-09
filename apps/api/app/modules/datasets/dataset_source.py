@@ -8,8 +8,9 @@ from time import monotonic
 from uuid import UUID
 
 from sqlalchemy import and_, select
+from sqlalchemy.engine import Connection
 
-from app.modules.auth.sessions.schemas import AuthenticatedContext
+from app.modules.auth.access.policy import EffectiveAccess
 from app.modules.auth.sessions.service import authenticated_transaction
 from app.modules.datasets.audit import record_dataset_denial
 from app.modules.datasets.csv_preview import (
@@ -56,11 +57,18 @@ def source_mismatch() -> DatasetSourceError:
     )
 
 
-def _source_for(context: AuthenticatedContext, ref: DatasetSourceRef) -> DatasetSource:
-    access = context.access
+def dataset_source_for(
+    connection: Connection,
+    access: EffectiveAccess,
+    version_id: UUID,
+    *,
+    dataset_id: UUID | None = None,
+    branch_id: UUID | None = None,
+) -> DatasetSource:
+    """Resolve a version under the caller's fresh, transaction-bound access."""
     if "data:import" not in access.permissions:
         raise DatasetSourceError(403, "FORBIDDEN", "Access denied.")
-    version = context.connection.execute(
+    query = (
         select(
             DatasetVersion.branch_id,
             DatasetVersion.storage_key,
@@ -80,10 +88,14 @@ def _source_for(context: AuthenticatedContext, ref: DatasetSourceRef) -> Dataset
         )
         .where(
             DatasetVersion.organization_id == access.organization_id,
-            DatasetVersion.dataset_id == ref.dataset_id,
-            DatasetVersion.id == ref.version_id,
+            DatasetVersion.id == version_id,
         )
-    ).one_or_none()
+    )
+    if dataset_id is not None:
+        query = query.where(DatasetVersion.dataset_id == dataset_id)
+    if branch_id is not None:
+        query = query.where(DatasetVersion.branch_id == branch_id)
+    version = connection.execute(query).one_or_none()
     if version is None or not access.allows("data:import", (version.branch_id,)):
         raise DatasetSourceError(404, "NOT_FOUND", "Resource not found.")
     return DatasetSource(
@@ -102,7 +114,12 @@ def dataset_source_access(engine, token, codec, ref: DatasetSourceRef):
     try:
         with authenticated_transaction(engine, token, codec) as context:
             access = context.access
-            yield context, _source_for(context, ref)
+            yield (
+                context,
+                dataset_source_for(
+                    context.connection, access, ref.version_id, dataset_id=ref.dataset_id
+                ),
+            )
     except DatasetSourceError as error:
         if access is not None and error.status in (403, 404):
             record_dataset_denial(engine, access, ref.request_id)

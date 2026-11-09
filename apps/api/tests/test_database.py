@@ -33,7 +33,7 @@ def test_migration_head_and_no_schema_drift(engines):
     with engines["migrator"].connect() as connection:
         assert connection.scalars(
             text("SELECT version_num FROM migration.alembic_version")
-        ).all() == ["0011"]
+        ).all() == ["0012"]
         tables = connection.scalars(
             text("SELECT tablename FROM pg_tables WHERE schemaname='app'")
         ).all()
@@ -48,6 +48,7 @@ def test_migration_head_and_no_schema_drift(engines):
             "dataset_versions",
             "datasets",
             "job_attempts",
+            "job_routes",
             "jobs",
             "organizations",
             "outbox_events",
@@ -90,6 +91,12 @@ def test_runtime_dml_and_decimal_roundtrip(engines, probe_table):
         "CREATE SCHEMA denied",
         "SET ROLE finsight_migrator",
         "SELECT * FROM migration.alembic_version",
+        "SELECT * FROM app.job_routes",
+        "UPDATE app.job_routes SET wake_at = NULL WHERE false",
+        "UPDATE app.jobs SET parsed_rows = 0 WHERE false",
+        "UPDATE app.job_attempts SET state = 'running' WHERE false",
+        "UPDATE app.outbox_events SET published_at = NULL WHERE false",
+        "SELECT app.settle_parse_job(NULL, NULL, true, NULL, NULL, NULL)",
     ],
 )
 def test_runtime_cannot_create_or_escalate(engines, statement):

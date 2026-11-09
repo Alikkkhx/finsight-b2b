@@ -150,6 +150,18 @@ def main():
                 "-p",
                 "no:cacheprovider",
             )
+            stack.suite(
+                "backend-check",
+                "python",
+                "-m",
+                "pytest",
+                "apps/api/tests/integration/jobs_worker.py",
+                "-q",
+                "-W",
+                "error",
+                "-p",
+                "no:cacheprovider",
+            )
             # Imports the real runtime entry point without provisioning an operator account.
             stack.compose(
                 "--profile", "operators", "run", "--rm", "--no-deps", "-T", "bootstrap", "--help"

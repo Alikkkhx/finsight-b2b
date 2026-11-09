@@ -1,16 +1,20 @@
-"""Explicit system queue, JSON-only transport and a single registered probe task."""
+"""Explicit Celery registry with a system probe and durable CSV job transport."""
 
+import logging
 import os
 from uuid import UUID
 
 from celery import Celery
+from celery.exceptions import Ignore
 from kombu import Queue
 
 from app.core.logging import event
 from app.workers.config import QueueCredentials, queue_settings, redis_url
 
 TASK = "finsight.system.probe.v1"
+PARSE_TASK = "finsight.jobs.parse_file.v1"
 QUEUE = "finsight_system_v1"
+BROKER_PREFIX = "finsight_broker:"
 
 
 def create_celery() -> Celery:
@@ -26,7 +30,7 @@ def create_celery() -> Celery:
         task_always_eager=False,
         task_queues=(Queue(QUEUE),),
         task_default_queue=QUEUE,
-        task_routes={TASK: {"queue": QUEUE}},
+        task_routes={TASK: {"queue": QUEUE}, PARSE_TASK: {"queue": QUEUE}},
         task_create_missing_queues=False,
         task_publish_retry=False,
         task_acks_late=True,
@@ -44,7 +48,7 @@ def create_celery() -> Celery:
         broker_connection_retry_on_startup=True,
         broker_connection_max_retries=10,
         broker_transport_options={
-            "global_keyprefix": "finsight_broker:",
+            "global_keyprefix": BROKER_PREFIX,
             "visibility_timeout": 120,
             "socket_connect_timeout": 2,
             "socket_timeout": 3,
@@ -78,8 +82,46 @@ def create_celery() -> Celery:
             "worker_pid": os.getpid(),
         }
 
+    @app.task(
+        name=PARSE_TASK,
+        ignore_result=True,
+        max_retries=0,
+        soft_time_limit=25,
+        time_limit=35,
+        shared=False,
+        lazy=False,
+    )
+    def parse_file(job_id: str) -> None:
+        from app.db.connection import database_engine
+        from app.modules.jobs.parse import process_parse_job
+        from app.storage.adapter import S3ObjectStore
+
+        try:
+            if not isinstance(job_id, str) or len(job_id) != 36:
+                raise ValueError
+            identifier = UUID(job_id)
+            if str(identifier) != job_id:
+                raise ValueError
+        except ValueError:
+            event("queue_failed", level=logging.WARNING, code="JOB_MESSAGE_INVALID")
+            raise Ignore() from None
+
+        try:
+            # Create the clients inside the child process, without inherited sockets.
+            engine = database_engine()
+            try:
+                with S3ObjectStore() as store:
+                    process_parse_job(engine, store, identifier)
+            finally:
+                engine.dispose()
+        except Exception:
+            # PostgreSQL is authoritative. A lost execution is picked up after its
+            # lease expires, including interruption by a Celery soft time limit.
+            event("queue_failed", level=logging.ERROR, code="JOB_EXECUTION_DEFERRED")
+            raise Ignore() from None
+
     app.finalize()
     for name in list(app.tasks):
-        if name != TASK:
+        if name not in (TASK, PARSE_TASK):
             app.tasks.unregister(name)
     return app

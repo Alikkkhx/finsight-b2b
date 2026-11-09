@@ -7,6 +7,7 @@ from uuid import UUID
 from sqlalchemy import (
     CheckConstraint,
     DateTime,
+    ForeignKey,
     ForeignKeyConstraint,
     Index,
     String,
@@ -71,6 +72,13 @@ class Job(Base):
             "AND ((state = 'failed') = (error_code IS NOT NULL))",
             name="state_consistent",
         ),
+        CheckConstraint(
+            "(parsed_rows IS NULL AND parsed_columns IS NULL) "
+            "OR (state = 'succeeded' AND parsed_rows IS NOT NULL "
+            "AND parsed_columns IS NOT NULL AND parsed_rows BETWEEN 0 AND 100000 "
+            "AND parsed_columns BETWEEN 1 AND 64)",
+            name="parse_counts",
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("gen_random_uuid()"))
@@ -87,6 +95,8 @@ class Job(Base):
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     error_code: Mapped[str | None] = mapped_column(String(32))
+    parsed_rows: Mapped[int | None]
+    parsed_columns: Mapped[int | None]
 
 
 class JobAttempt(Base):
@@ -175,3 +185,24 @@ class OutboxEvent(Base):
         DateTime(timezone=True), server_default=text("now()")
     )
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class JobRoute(Base):
+    """Private scheduler index, accessed only through bounded functions."""
+
+    __tablename__ = "job_routes"
+    __table_args__ = (
+        Index(
+            "ix_job_routes_due",
+            "wake_at",
+            "job_id",
+            postgresql_where=text("wake_at IS NOT NULL"),
+        ),
+        CheckConstraint("wake_at IS NULL OR isfinite(wake_at)", name="wake_at_finite"),
+    )
+
+    job_id: Mapped[UUID] = mapped_column(
+        ForeignKey("app.jobs.id", ondelete="CASCADE"), primary_key=True
+    )
+    organization_id: Mapped[UUID]
+    wake_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

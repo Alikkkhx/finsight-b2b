@@ -37,6 +37,7 @@ def test_postgresql_probe_uses_runtime_role_and_preserves_schema(engines, probe_
                 "dataset_versions",
                 "datasets",
                 "job_attempts",
+                "job_routes",
                 "jobs",
                 "organizations",
                 "outbox_events",

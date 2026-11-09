@@ -47,15 +47,34 @@ def runtime():
 
 
 @contextmanager
-def signed_transaction(runtime, browser):
+def signed_transaction(runtime, browser, *, write_access=False):
     token = SecretStr(browser.cookies["__Host-finsight-access"])
-    with authenticated_transaction(runtime, token, load_codec()) as context:
+    with authenticated_transaction(
+        runtime, token, load_codec(), write_access=write_access
+    ) as context:
         yield context
 
 
 def enqueue(runtime, browser, command):
     with signed_transaction(runtime, browser) as context:
         return enqueue_parse_job(context, command)
+
+
+def enqueue_with_lost_publication(runtime, browser, command):
+    """Commit a newly queued job as published without sending its message."""
+    with signed_transaction(runtime, browser) as context:
+        assert enqueue_parse_job(context, command) == command.job_id
+        connection = context.connection
+        params = {"org": context.access.organization_id, "job": command.job_id}
+        publication = text(
+            "SELECT published_at FROM app.outbox_events WHERE organization_id=:org AND job_id=:job"
+        )
+        assert connection.execute(publication, params).scalar_one() is None
+        assert connection.scalar(text("SELECT app.lock_job_dispatch(:job)"), params) is True
+        assert connection.scalar(text("SELECT app.mark_job_dispatch(:job, true)"), params) is True
+        published_at = connection.execute(publication, params).scalar_one()
+        assert published_at is not None
+        return published_at
 
 
 def upload_original(browser, headers, bank):
@@ -106,7 +125,7 @@ def test_parse_enqueue_is_atomic_idempotent_and_audited(live_upload, direct_clie
         assert not job_rows(owner, own, table)
     assert not audit_for_requests(owner, own, (command.request_id,))
 
-    assert enqueue(runtime, browser, command) == command.job_id
+    published_at = enqueue_with_lost_publication(runtime, browser, command)
     replay = command.model_copy(update={"request_id": uuid4()})
     assert enqueue(runtime, browser, replay) == command.job_id
     conflict = replay.model_copy(update={"delimiter": "tab", "request_id": uuid4()})
@@ -129,6 +148,8 @@ def test_parse_enqueue_is_atomic_idempotent_and_audited(live_upload, direct_clie
         "started_at": None,
         "finished_at": None,
         "error_code": None,
+        "parsed_rows": None,
+        "parsed_columns": None,
     }
     assert job["created_at"].utcoffset() is not None
     assert not job_rows(owner, own, "job_attempts")
@@ -141,7 +162,7 @@ def test_parse_enqueue_is_atomic_idempotent_and_audited(live_upload, direct_clie
         "event_type": "job.requested",
         "created_at": event["created_at"],
         "available_at": event["created_at"],
-        "published_at": None,
+        "published_at": published_at,
     }
     (audit,) = audit_for_requests(
         owner, own, (command.request_id, replay.request_id, conflict.request_id)
@@ -195,7 +216,7 @@ def assert_status(response, job, attempts):
 
 
 def seed_failed_attempts(owner, bank, queued):
-    """Use owner fixtures for history only. No dispatcher exists in this step."""
+    """Seed deliberately unordered history before the postponed delivery."""
     codes = ("SOURCE_UNAVAILABLE", "PROCESSING_TIMEOUT", "INVALID_CSV")
     attempts = []
     for ordinal, code in enumerate(codes, start=1):
@@ -260,7 +281,7 @@ def test_job_status_is_private_scoped_and_returns_ordered_attempts(
     login(other_admin, DIRECT_ORIGIN, foreign)
     original = upload_original(analyst, analyst_headers, own)
     command = parse_request(original)
-    assert enqueue(runtime, analyst, command) == command.job_id
+    enqueue_with_lost_publication(runtime, analyst, command)
     (queued,) = job_rows(owner, own, "jobs")
     path = status_path(command)
     assert_status(admin.get(path), queued, [])

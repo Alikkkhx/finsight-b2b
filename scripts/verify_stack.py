@@ -52,11 +52,12 @@ def inspect(stack):
     assert provision["secrets"] == [
         {"source": "migrator_password", "target": "db/migrator-password"}
     ]
-    for service in ("api", "worker", "web", "auth-edge"):
+    for service in ("api", "worker", "job-dispatcher", "web", "auth-edge"):
         assert operator["services"][service] == default["services"][service]
     assert set(default["services"]["web"]["networks"]) == {"backend"}
     assert set(default["services"]["auth-edge"]["networks"]) == {"backend", "edge"}
     assert default["networks"]["backend"]["internal"]
+    assert set(default["services"]["job-dispatcher"]["networks"]) == {"database", "queue"}
     ids = stack.compose("ps", "-aq", capture=True).split()
     containers = json.loads(stack.output("inspect", *ids))
     expected = {
@@ -64,6 +65,7 @@ def inspect(stack):
         "auth-edge",
         "api",
         "worker",
+        "job-dispatcher",
         "migrate",
         "postgres",
         "redis",
@@ -85,6 +87,7 @@ def inspect(stack):
         if service in (
             "api",
             "worker",
+            "job-dispatcher",
             "migrate",
             "web",
             "auth-edge",
@@ -98,6 +101,11 @@ def inspect(stack):
         if service in ("api", "worker"):
             assert "/run/secrets/db/runtime-password" in mounts
             assert not any("migrator" in mount or "postgres_password" in mount for mount in mounts)
+        if service == "job-dispatcher":
+            assert set(mounts) == {
+                "/run/secrets/db/runtime-password",
+                "/run/secrets/queue-password",
+            }
         if service in ("web", "auth-edge"):
             assert not any("secret" in mount for mount in mounts)
         if service == "api":

@@ -12,7 +12,10 @@ from redis.exceptions import AuthenticationError
 
 from app.core.config import ConfigurationError
 from app.core.logging import configure_logging, event
+from app.db.connection import database_url
+from app.storage.config import credentials, storage_settings
 from app.workers.application import QUEUE, create_celery
+from app.workers.dispatch import run_dispatcher
 from app.workers.probe import await_probe, broker_check, submit_probe
 
 
@@ -34,7 +37,8 @@ def stopped(**kwargs):
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument(
-        "command", choices=("worker", "probe", "health", "broker-check", "submit", "wait")
+        "command",
+        choices=("worker", "dispatch", "probe", "health", "broker-check", "submit", "wait"),
     )
     parser.add_argument("--timeout", type=float, default=8)
     parser.add_argument("--probe-id")
@@ -57,8 +61,13 @@ def main() -> None:
             broker_check()
             print(json.dumps({"status": "reachable"}))
             return
+        if args.command == "dispatch":
+            run_dispatcher()
+            return
         app = create_celery()
         if args.command == "worker":
+            database_url()
+            credentials(storage_settings())
             worker = app.Worker(
                 pool="prefork",
                 concurrency=1,

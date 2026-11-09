@@ -4,6 +4,7 @@ import importlib.util
 import json
 import logging
 import os
+from contextlib import nullcontext
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -12,8 +13,9 @@ from uuid import uuid4
 import pytest
 from app.core.config import ConfigurationError
 from app.core.logging import JsonFormatter, event
-from app.workers.application import QUEUE, TASK, create_celery
+from app.workers.application import BROKER_PREFIX, PARSE_TASK, QUEUE, TASK, create_celery
 from app.workers.config import QueueCredentials, QueueSettings, redis_url
+from app.workers.dispatch import _dispatch_one
 from app.workers.probe import ProbeResult, await_probe
 from kombu.exceptions import ContentDisallowed
 from kombu.serialization import loads, prepare_accept_content
@@ -43,7 +45,11 @@ def test_credentials_are_not_in_configuration_or_urls(queue_secret):
 
 def test_json_only_fixed_task_queue_and_finite_limits(queue_secret):
     with create_celery() as app:
-        assert set(app.tasks) == {TASK}
+        assert set(app.tasks) == {TASK, PARSE_TASK}
+        parse = app.tasks[PARSE_TASK]
+        assert parse.ignore_result and parse.max_retries == 0
+        assert 0 < parse.soft_time_limit < parse.time_limit < 45
+        assert app.conf.task_routes[PARSE_TASK] == {"queue": QUEUE}
         assert app.conf.task_default_queue == QUEUE
         assert app.conf.task_create_missing_queues is False
         assert app.conf.task_always_eager is False
@@ -62,6 +68,31 @@ def test_json_only_fixed_task_queue_and_finite_limits(queue_secret):
                 content_encoding="binary",
                 accept=prepare_accept_content(app.conf.accept_content),
             )
+
+
+@pytest.mark.parametrize(("depth", "published"), [(15, True), (16, False)])
+def test_dispatch_caps_pending_messages_and_publishes_only_job_id(monkeypatch, depth, published):
+    job_id, organization_id = uuid4(), uuid4()
+    connection = Mock()
+    connection.scalar.side_effect = [False, True, True, True]
+    monkeypatch.setattr(
+        "app.workers.dispatch.tenant_transaction",
+        lambda engine, tenant: nullcontext(connection),
+    )
+    task = Mock()
+    app = SimpleNamespace(tasks={PARSE_TASK: task})
+    broker = Mock()
+    broker.llen.return_value = depth
+
+    assert _dispatch_one(Mock(), app, broker, job_id, organization_id) is published
+    broker.llen.assert_called_once_with(BROKER_PREFIX + QUEUE)
+    assert connection.scalar.call_args.args[1] == {"job_id": job_id, "published": published}
+    if published:
+        task.apply_async.assert_called_once_with(
+            args=[str(job_id)], priority=0, expires=30, retry=False
+        )
+    else:
+        task.apply_async.assert_not_called()
 
 
 @pytest.mark.parametrize("host", ["bank.example", "redis://private:secret@host", "0.0.0.0"])

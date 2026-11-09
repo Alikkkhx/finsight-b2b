@@ -5,15 +5,12 @@ from uuid import uuid4
 
 from celery import Celery
 from pydantic import BaseModel, ConfigDict, Field
-from redis import Redis
-from redis.backoff import NoBackoff
 from redis.exceptions import AuthenticationError
 from redis.exceptions import ConnectionError as RedisConnectionError
 from redis.exceptions import TimeoutError as RedisTimeoutError
-from redis.retry import Retry
 
 from app.workers.application import TASK
-from app.workers.config import QueueCredentials, queue_settings
+from app.workers.config import broker_client
 
 
 class ProbeResult(BaseModel):
@@ -25,15 +22,7 @@ class ProbeResult(BaseModel):
 
 
 def broker_check() -> None:
-    settings = queue_settings()
-    with Redis(
-        host=settings.redis_host,
-        port=settings.redis_port,
-        credential_provider=QueueCredentials(),
-        retry=Retry(NoBackoff(), 0),
-        socket_connect_timeout=2,
-        socket_timeout=2,
-    ) as client:
+    with broker_client() as client:
         if client.ping() is not True:
             raise RuntimeError("Redis authentication probe failed")
 

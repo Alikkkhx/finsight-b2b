@@ -18,6 +18,8 @@ EVENTS = {
     "worker_started",
     "worker_stopped",
     "probe_completed",
+    "job_dispatcher_started",
+    "job_dispatcher_stopped",
     "queue_failed",
     "storage_checked",
     "storage_failed",
