@@ -62,7 +62,18 @@ def remove_upload_fixture(owner, store, bank):
         store.delete(key)
     assert not object_keys(store, bank)
     with tenant_transaction(owner, bank.id) as c:
-        for table in ("job_attempts", "outbox_events", "jobs", "dataset_mappings", *TEST_TABLES):
+        c.execute(
+            text("SELECT id FROM app.jobs WHERE organization_id=:org FOR UPDATE"), {"org": bank.id}
+        )
+        for table in (
+            "dataset_uploads",
+            "job_attempts",
+            "outbox_events",
+            "jobs",
+            "dataset_mappings",
+            "dataset_versions",
+            "datasets",
+        ):
             c.execute(text(f"DELETE FROM app.{table} WHERE organization_id=:org"), {"org": bank.id})
     remove_fixture(str(bank.id), bank.slug)
 
@@ -207,6 +218,8 @@ def successful_upload(response, payload, ordinal):
         "state": "uploaded",
         "checksum": sha256(payload).hexdigest(),
         "size": len(payload),
+        "job_id": str(UUID(data["job_id"])),
+        "status_url": f"/api/v1/jobs/{data['job_id']}",
     }
     return data
 
@@ -499,19 +512,21 @@ def audit_fault(owner, bank, *, action="dataset.upload"):
             c.execute(text(f"DROP FUNCTION app.{name}()"))
 
 
-def test_upload_resumes_own_s3_object_after_atomic_audit_rollback(live_upload):
+@pytest.mark.parametrize("audit_action", ["dataset.upload", "job.queue"])
+def test_upload_resumes_own_s3_object_after_atomic_audit_rollback(live_upload, audit_action):
     owner, store, origin, bank, client = live_upload
     own = bank()
     browser = client()
     headers = login(browser, origin, own)
     key = str(uuid4())
-    with audit_fault(owner, own):
+    with audit_fault(owner, own, action=audit_action):
         response = upload(browser, headers, branch=own.branch, key=key)
         assert_error(response, 503, "UPLOAD_UNAVAILABLE")
     assert not rows(owner, own, "datasets") and not rows(owner, own, "dataset_versions")
     assert not audit(owner, own)
     (intent,) = rows(owner, own, "dataset_uploads")
-    assert intent["result_version_id"] is None
+    assert intent["result_version_id"] is None and intent["result_job_id"] is None
+    assert not audit_for_requests(owner, own, (UUID(response.headers["x-request-id"]),))
     original = ObjectKey(intent["storage_key"])
     assert object_keys(store, own) == {original}
     assert_blob(store, original, CSV)
@@ -521,6 +536,7 @@ def test_upload_resumes_own_s3_object_after_atomic_audit_rollback(live_upload):
     (resolved,) = rows(owner, own, "dataset_uploads")
     assert resolved["storage_key"] == original.value
     assert str(resolved["result_version_id"]) == recovered["dataset_version_id"]
+    assert str(resolved["result_job_id"]) == recovered["job_id"]
     assert object_keys(store, own) == {original}
     assert_blob(store, original, CSV)
     replay = upload(browser, headers, branch=own.branch, key=key)

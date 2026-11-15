@@ -919,6 +919,18 @@
             "title": "Dataset Version Id",
             "type": "string"
           },
+          "job_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
           "ordinal": {
             "exclusiveMinimum": 0,
             "title": "Ordinal",
@@ -935,6 +947,17 @@
             "default": "uploaded",
             "title": "State",
             "type": "string"
+          },
+          "status_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status Url"
           }
         },
         "required": [
@@ -943,7 +966,9 @@
           "ordinal",
           "state",
           "checksum",
-          "size"
+          "size",
+          "job_id",
+          "status_url"
         ],
         "title": "UploadResponse",
         "type": "object"
@@ -2929,6 +2954,23 @@
               ],
               "description": "Existing dataset for a new version.",
               "title": "Dataset Id"
+            }
+          },
+          {
+            "description": "Delimiter for the background parse.",
+            "in": "query",
+            "name": "delimiter",
+            "required": false,
+            "schema": {
+              "default": "comma",
+              "description": "Delimiter for the background parse.",
+              "enum": [
+                "comma",
+                "semicolon",
+                "tab"
+              ],
+              "title": "Delimiter",
+              "type": "string"
             }
           },
           {

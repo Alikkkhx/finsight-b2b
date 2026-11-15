@@ -6,6 +6,8 @@ from uuid import UUID
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 
+from app.modules.datasets.csv_preview import CsvDelimiter
+
 DatasetKind = Literal[
     "applications",
     "decisions",
@@ -49,6 +51,7 @@ class UploadCommand(BaseModel):
     kind: DatasetKind
     file_name: FileName = Field(repr=False)
     dataset_id: UUID | None = None
+    delimiter: CsvDelimiter = "comma"
     idempotency_key: IdempotencyKey = Field(repr=False)
 
 
@@ -66,3 +69,5 @@ class UploadResponse(BaseModel):
     state: Literal["uploaded"] = "uploaded"
     checksum: str = Field(pattern=r"^[0-9a-f]{64}$")
     size: int = Field(gt=0, le=25 * 1024 * 1024)
+    job_id: UUID | None
+    status_url: str | None

@@ -1,8 +1,10 @@
 """CSV jobs delivered by the real dispatcher, Redis and Linux worker."""
 
+import json
+from hashlib import sha256
 from io import BytesIO
 from time import monotonic, sleep
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from app.db.tenant import tenant_transaction
@@ -14,8 +16,16 @@ from app.workers.application import PARSE_TASK, QUEUE, create_celery
 from app.workers.probe import await_probe, submit_probe
 from dataset_mapping_http import DIRECT_ORIGIN
 from dataset_mapping_http import direct_clients as direct_clients
+from dataset_upload_http import CSV as TEST_CSV
+from dataset_upload_http import (
+    assert_error,
+    audit_for_requests,
+    login,
+    rows,
+    successful_upload,
+    upload,
+)
 from dataset_upload_http import live_upload as live_upload
-from dataset_upload_http import login, rows, successful_upload, upload
 from jobs_http import (
     CSV,
     PRIVATE_SOURCE_VALUE,
@@ -34,7 +44,7 @@ from sqlalchemy import text
 
 
 def current_job(owner, bank, command):
-    (job,) = job_rows(owner, bank, "jobs")
+    (job,) = job_rows(owner, bank, "jobs", command.job_id)
     assert job["id"] == command.job_id
     return job
 
@@ -50,8 +60,10 @@ def wait_for_terminal(owner, bank, command):
     pytest.fail(f"CSV job did not reach a terminal state (last state: {job['state']})")
 
 
-def attempts_for(owner, bank):
-    return sorted(job_rows(owner, bank, "job_attempts"), key=lambda row: row["ordinal"])
+def attempts_for(owner, bank, command):
+    return sorted(
+        job_rows(owner, bank, "job_attempts", command.job_id), key=lambda row: row["ordinal"]
+    )
 
 
 def check_status(browser, command, job, attempts):
@@ -123,8 +135,8 @@ def test_dispatch_parses_exact_original_once_and_keeps_only_counts(
     assert enqueue(runtime, browser, command) == command.job_id
 
     job = wait_for_terminal(owner, own, command)
-    (attempt,) = attempts_for(owner, own)
-    (event,) = job_rows(owner, own, "outbox_events")
+    (attempt,) = attempts_for(owner, own, command)
+    (event,) = job_rows(owner, own, "outbox_events", command.job_id)
     assert (job["state"], job["error_code"], job["parsed_rows"], job["parsed_columns"]) == (
         "succeeded",
         None,
@@ -139,8 +151,8 @@ def test_dispatch_parses_exact_original_once_and_keeps_only_counts(
 
     duplicate_delivery(command)
     assert current_job(owner, own, command) == job
-    assert attempts_for(owner, own) == [attempt]
-    assert job_rows(owner, own, "outbox_events") == [event]
+    assert attempts_for(owner, own, command) == [attempt]
+    assert job_rows(owner, own, "outbox_events", command.job_id) == [event]
     assert {row["id"]: row for row in rows(owner, own, "dataset_versions")} == versions
 
 
@@ -201,7 +213,7 @@ def test_parse_failure_is_terminal_and_hides_source(
         wake_route(owner, own, command)
 
     job = wait_for_terminal(owner, own, command)
-    (attempt,) = attempts_for(owner, own)
+    (attempt,) = attempts_for(owner, own, command)
     assert (job["state"], job["error_code"], job["parsed_rows"], job["parsed_columns"]) == (
         "failed",
         error,
@@ -223,7 +235,7 @@ def test_missing_original_retries_until_attempt_limit(live_upload, direct_client
     assert enqueue(runtime, browser, command) == command.job_id
 
     job = wait_for_terminal(owner, own, command)
-    attempts = attempts_for(owner, own)
+    attempts = attempts_for(owner, own, command)
     assert (job["state"], job["error_code"]) == ("failed", "SOURCE_UNAVAILABLE")
     assert [row["ordinal"] for row in attempts] == [1, 2, 3]
     assert all(
@@ -241,15 +253,15 @@ def test_dispatch_recovers_a_lost_publication(live_upload, direct_clients, runti
     headers = login(browser, DIRECT_ORIGIN, own)
     command = parse_request(upload_original(browser, headers, own))
     enqueue_with_lost_publication(runtime, browser, command)
-    (before,) = job_rows(owner, own, "outbox_events")
+    (before,) = job_rows(owner, own, "outbox_events", command.job_id)
     assert before["published_at"] is not None
     assert current_job(owner, own, command)["state"] == "queued"
-    assert not attempts_for(owner, own)
+    assert not attempts_for(owner, own, command)
 
     wake_route(owner, own, command)
     assert wait_for_terminal(owner, own, command)["state"] == "succeeded"
-    (attempt,) = attempts_for(owner, own)
-    (after,) = job_rows(owner, own, "outbox_events")
+    (attempt,) = attempts_for(owner, own, command)
+    (after,) = job_rows(owner, own, "outbox_events", command.job_id)
     assert (attempt["ordinal"], attempt["state"]) == (1, "succeeded")
     assert after["published_at"] > before["published_at"]
 
@@ -268,13 +280,13 @@ def test_dispatch_recovers_an_expired_worker_attempt(live_upload, direct_clients
         assert first is not None
 
     duplicate_delivery(command)
-    (running,) = attempts_for(owner, own)
+    (running,) = attempts_for(owner, own, command)
     assert current_job(owner, own, command)["state"] == "running"
     assert (running["id"], running["state"]) == (first, "running")
 
     wake_route(owner, own, command, expire_attempt=True)
     job = wait_for_terminal(owner, own, command)
-    attempts = attempts_for(owner, own)
+    attempts = attempts_for(owner, own, command)
     assert (job["state"], job["parsed_rows"], job["parsed_columns"]) == ("succeeded", 1, 2)
     assert [(row["ordinal"], row["state"], row["error_code"]) for row in attempts] == [
         (1, "failed", "PROCESSING_TIMEOUT"),
@@ -282,3 +294,74 @@ def test_dispatch_recovers_an_expired_worker_attempt(live_upload, direct_clients
     ]
     assert attempts[0]["id"] == first
     check_status(browser, command, job, attempts)
+
+
+def test_upload_dispatches_and_replays_the_same_job(live_upload, direct_clients):
+    owner, _, _, bank, _ = live_upload
+    own, foreign = bank(), bank()
+    browser, other = direct_clients(), direct_clients()
+    headers = login(browser, DIRECT_ORIGIN, own)
+    login(other, DIRECT_ORIGIN, foreign)
+    payload = b'event;amount\n"semi;colon";10\n'
+    key = str(uuid4())
+
+    response = upload(
+        browser, headers, branch=own.branch, key=key, payload=payload, delimiter="semicolon"
+    )
+    receipt = successful_upload(response, payload, 1)
+    command = parse_request(receipt).model_copy(update={"job_id": UUID(receipt["job_id"])})
+    job = wait_for_terminal(owner, own, command)
+    assert (job["state"], job["delimiter"], job["parsed_rows"], job["parsed_columns"]) == (
+        "succeeded",
+        "semicolon",
+        1,
+        2,
+    )
+    check_status(browser, command, job, attempts_for(owner, own, command))
+    assert_error(other.get(receipt["status_url"]), 404, "NOT_FOUND")
+
+    replay = upload(
+        browser, headers, branch=own.branch, key=key, payload=payload, delimiter="semicolon"
+    )
+    assert successful_upload(replay, payload, 1) == receipt
+    conflict = upload(
+        browser, headers, branch=own.branch, key=key, payload=payload, delimiter="comma"
+    )
+    assert_error(conflict, 409, "IDEMPOTENCY_CONFLICT")
+    events = audit_for_requests(owner, own, (UUID(response.headers["x-request-id"]),))
+    assert {(event["action"], str(event["resource_id"])) for event in events} == {
+        ("dataset.upload", receipt["dataset_version_id"]),
+        ("job.queue", receipt["job_id"]),
+    }
+
+
+def test_completed_legacy_upload_replays_without_creating_a_job(live_upload, direct_clients):
+    owner, _, _, bank, _ = live_upload
+    own = bank()
+    browser = direct_clients()
+    headers = login(browser, DIRECT_ORIGIN, own)
+    key = str(uuid4())
+    receipt = successful_upload(upload(browser, headers, branch=own.branch, key=key), TEST_CSV, 1)
+    legacy_request = (
+        "csv-v1",
+        str(own.branch),
+        "applications",
+        "Заявки.csv",
+        None,
+        len(TEST_CSV),
+        receipt["checksum"],
+    )
+    legacy_hash = sha256(json.dumps(legacy_request, separators=(",", ":")).encode()).hexdigest()
+    with tenant_transaction(owner, own.id) as connection:
+        connection.execute(
+            text(
+                "UPDATE app.dataset_uploads SET request_hash=:request, result_job_id=NULL "
+                "WHERE organization_id=:org AND idempotency_key_hash=:key"
+            ),
+            {"org": own.id, "request": legacy_hash, "key": sha256(key.encode()).hexdigest()},
+        )
+
+    replay = upload(browser, headers, branch=own.branch, key=key)
+    assert replay.status_code == 201
+    assert replay.json() == receipt | {"job_id": None, "status_url": None}
+    assert not audit_for_requests(owner, own, (UUID(replay.headers["x-request-id"]),))

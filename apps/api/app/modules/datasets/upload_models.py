@@ -40,6 +40,15 @@ class DatasetUpload(Base):
             ],
             name="fk_dataset_uploads_result_version",
         ),
+        ForeignKeyConstraint(
+            ["organization_id", "branch_id", "result_job_id"],
+            ["app.jobs.organization_id", "app.jobs.branch_id", "app.jobs.id"],
+            name="fk_dataset_uploads_result_job",
+        ),
+        CheckConstraint(
+            "result_job_id IS NULL OR result_version_id IS NOT NULL",
+            name="job_requires_version",
+        ),
         UniqueConstraint("storage_key", name="uq_dataset_uploads_storage_key"),
         Index(
             "ix_dataset_uploads_branch_version", "organization_id", "branch_id", "result_version_id"
@@ -64,6 +73,7 @@ class DatasetUpload(Base):
     request_hash: Mapped[str] = mapped_column(String(64))
     storage_key: Mapped[str] = mapped_column(String(95))
     result_version_id: Mapped[UUID | None]
+    result_job_id: Mapped[UUID | None]
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=text("now()")
     )

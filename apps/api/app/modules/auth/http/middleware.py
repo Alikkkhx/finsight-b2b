@@ -30,7 +30,7 @@ PREVIEW_READ = RoutePolicy("me_ip", query_keys=frozenset({"dataset_version_id", 
 MAPPING_READ = RoutePolicy("me_ip", query_keys=frozenset({"dataset_version_id", "mapping_version"}))
 MAPPING_WRITE = RoutePolicy("me_ip", json_limit=16384)
 JOB_STATUS_READ = RoutePolicy("me_ip")
-UPLOAD_QUERY = frozenset({"branch_id", "kind", "file_name", "dataset_id"})
+UPLOAD_QUERY = frozenset({"branch_id", "kind", "file_name", "dataset_id", "delimiter"})
 CSV_CONTENT_TYPE = re.compile(
     r'text/csv(?:[ \t]*;[ \t]*charset[ \t]*=[ \t]*(?:utf-8|"utf-8"))?',
     flags=re.IGNORECASE | re.ASCII,

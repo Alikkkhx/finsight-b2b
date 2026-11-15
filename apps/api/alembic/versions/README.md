@@ -20,4 +20,6 @@ Revision 0004 добавляет пять roles/grants tables с composite ident
 
 Ревизия 0011 добавляет `jobs`, `job_attempts`, `outbox_events` и `job.queue`. Downgrade до 0010 отклоняется при занятости таблиц, наличии заданий, попыток, outbox или истории аудита постановки в любой организации. [ADR-0030](../../../../docs/decisions/0030-durable-job-storage.md).
 
-Текущий head 0012 добавляет `job_routes`, закрытые SQL-переходы и счётчики разбора CSV. Downgrade до 0011 допустим на отдельной БД без истории исполнения или публикации. [ADR-0031](../../../../docs/decisions/0031-parse-job-execution.md).
+Ревизия 0012 добавляет `job_routes`, закрытые SQL-переходы и счётчики разбора CSV. Downgrade до 0011 допустим на отдельной БД без истории исполнения или публикации. [ADR-0031](../../../../docs/decisions/0031-parse-job-execution.md).
+
+Текущий head 0013 связывает квитанцию загрузки с заданием. Downgrade до 0012 отклоняется при наличии сохранённых ссылок. [ADR-0032](../../../../docs/decisions/0032-upload-parse-jobs.md).

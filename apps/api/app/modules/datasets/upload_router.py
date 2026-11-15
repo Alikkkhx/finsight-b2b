@@ -19,6 +19,7 @@ from app.core.errors import RESPONSE_HEADERS, ErrorResponse, error_response
 from app.modules.auth.http.cookies import access_cookie, check_access_csrf
 from app.modules.auth.http.limiter import RateLimited
 from app.modules.auth.http.router import MUTATION_HEADERS, SESSION_SECURITY
+from app.modules.datasets.csv_preview import CsvDelimiter
 from app.modules.datasets.upload_schemas import (
     DatasetKind,
     FileName,
@@ -130,6 +131,9 @@ async def upload_dataset_csv(
     dataset_id: Annotated[
         UUID | None, Query(description="Existing dataset for a new version.")
     ] = None,
+    delimiter: Annotated[
+        CsvDelimiter, Query(description="Delimiter for the background parse.")
+    ] = "comma",
 ) -> UploadResponse | JSONResponse:
     token = access_cookie(request)
     check_access_csrf(request, token)
@@ -143,6 +147,7 @@ async def upload_dataset_csv(
             file_name=file_name,
             dataset_id=dataset_id,
             idempotency_key=idempotency_key,
+            delimiter=delimiter,
         )
     except ValidationError:
         return error_response(request_id, 422, "VALIDATION_ERROR", "Request validation failed.")

@@ -254,7 +254,15 @@ def test_openapi_describes_only_implemented_contracts(settings):
         parameter["name"]: parameter["required"]
         for parameter in operation["parameters"]
         if parameter["in"] == "query"
-    } == {"branch_id": True, "kind": True, "file_name": True, "dataset_id": False}
+    } == {
+        "branch_id": True,
+        "kind": True,
+        "file_name": True,
+        "dataset_id": False,
+        "delimiter": False,
+    }
+    receipt = schema["components"]["schemas"]["UploadResponse"]
+    assert {"job_id", "status_url"} <= set(receipt["required"])
     assert {"201", "409", "413", "415", "422", "503"} <= operation["responses"].keys()
     preview = schema["paths"]["/api/v1/datasets/{dataset_id}/preview"]
     assert set(preview) == {"get"}

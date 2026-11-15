@@ -607,6 +607,8 @@ export interface components {
              * Format: uuid
              */
             dataset_version_id: string;
+            /** Job Id */
+            job_id: string | null;
             /** Ordinal */
             ordinal: number;
             /** Size */
@@ -617,6 +619,8 @@ export interface components {
              * @constant
              */
             state: "uploaded";
+            /** Status Url */
+            status_url: string | null;
         };
     };
     responses: never;
@@ -2094,6 +2098,8 @@ export interface operations {
                 branch_id: string;
                 /** @description Existing dataset for a new version. */
                 dataset_id?: string | null;
+                /** @description Delimiter for the background parse. */
+                delimiter?: "comma" | "semicolon" | "tab";
                 /** @description CSV basename ending in .csv, without directories. */
                 file_name: string;
                 kind: "applications" | "decisions" | "loans" | "disbursements" | "loan_snapshots" | "customer_loan_links" | "customer_segments" | "payment_schedules" | "payment_obligations" | "payments" | "payment_allocations" | "kpi_targets";

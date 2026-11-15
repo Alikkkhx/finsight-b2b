@@ -414,6 +414,8 @@ Customer tools: get_customer_risk_summary, analyze_delinquency_transitions, comp
 | Reports / jobs | POST /reports; GET /reports/{id}; GET /reports/{id}/download; GET /jobs/{id}; POST /jobs/{id}/cancel. |
 | Audit / health | GET /audit-logs с scope; GET /health/live и /health/ready вне префикса /api/v1, без раскрытия connection strings. |
 
+Шаг 2.7 возвращает HTTP 201 для сохранённого оригинала CSV. Квитанция включает версию, UUID фонового разбора и ссылку на статус. Прежние завершённые квитанции возвращают `null` в полях задания. Разделитель значим при повторе. [Контракт загрузки](api/dataset-uploads.md).
+
 Preview и mapping обязательны в UI. POST /investigations/resolve возвращает 200 с `status=resolved|needs_clarification`, без job при уточнении. POST /investigations с неполными параметрами — 422. Для async операций 202: `{job_id,resource_id,status_url}` и Location; статус хранится в БД. Polling web 2 секунды, backoff до 10 секунд. Терминальное состояние останавливает polling.
 
 Для create/import/publish/report обязательный Idempotency-Key. Unique scope: organization + actor + route + key, body hash и сохранённый ответ. Тот же hash возвращает прежний результат, другой — 409 IDEMPOTENCY_CONFLICT. Демо retention ключей 7 дней; бизнес-уникальность импортов/jobs остаётся после удаления ключа.

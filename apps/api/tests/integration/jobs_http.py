@@ -91,12 +91,14 @@ def parse_request(original):
     )
 
 
-def job_rows(owner, bank, table):
+def job_rows(owner, bank, table, job_id):
     assert table in JOB_TABLES
+    column = "id" if table == "jobs" else "job_id"
     with tenant_transaction(owner, bank.id) as connection:
         return (
             connection.execute(
-                text(f"SELECT * FROM app.{table} WHERE organization_id=:org"), {"org": bank.id}
+                text(f"SELECT * FROM app.{table} WHERE organization_id=:org AND {column}=:job"),
+                {"org": bank.id, "job": job_id},
             )
             .mappings()
             .all()
@@ -116,13 +118,13 @@ def test_parse_enqueue_is_atomic_idempotent_and_audited(live_upload, direct_clie
         assert enqueue_parse_job(context, command) == command.job_id
         raise RollbackProbe()
     for table in JOB_TABLES:
-        assert not job_rows(owner, own, table)
+        assert not job_rows(owner, own, table, command.job_id)
     assert not audit_for_requests(owner, own, (command.request_id,))
 
     with audit_fault(owner, own, action="job.queue"), pytest.raises(AuditWriteError):
         enqueue(runtime, browser, command)
     for table in JOB_TABLES:
-        assert not job_rows(owner, own, table)
+        assert not job_rows(owner, own, table, command.job_id)
     assert not audit_for_requests(owner, own, (command.request_id,))
 
     published_at = enqueue_with_lost_publication(runtime, browser, command)
@@ -133,7 +135,7 @@ def test_parse_enqueue_is_atomic_idempotent_and_audited(live_upload, direct_clie
         enqueue(runtime, browser, conflict)
     assert (rejected.value.status, rejected.value.code) == (409, "JOB_REQUEST_CONFLICT")
 
-    (job,) = job_rows(owner, own, "jobs")
+    (job,) = job_rows(owner, own, "jobs", command.job_id)
     (dataset,) = rows(owner, own, "datasets")
     assert dict(job) == {
         "id": command.job_id,
@@ -152,8 +154,8 @@ def test_parse_enqueue_is_atomic_idempotent_and_audited(live_upload, direct_clie
         "parsed_columns": None,
     }
     assert job["created_at"].utcoffset() is not None
-    assert not job_rows(owner, own, "job_attempts")
-    (event,) = job_rows(owner, own, "outbox_events")
+    assert not job_rows(owner, own, "job_attempts", command.job_id)
+    (event,) = job_rows(owner, own, "outbox_events", command.job_id)
     assert dict(event) == {
         "id": event["id"],
         "organization_id": own.id,
@@ -282,7 +284,7 @@ def test_job_status_is_private_scoped_and_returns_ordered_attempts(
     original = upload_original(analyst, analyst_headers, own)
     command = parse_request(original)
     enqueue_with_lost_publication(runtime, analyst, command)
-    (queued,) = job_rows(owner, own, "jobs")
+    (queued,) = job_rows(owner, own, "jobs", command.job_id)
     path = status_path(command)
     assert_status(admin.get(path), queued, [])
     assert_status(analyst.get(path), queued, [])

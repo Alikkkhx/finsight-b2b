@@ -4,7 +4,7 @@ import json
 from contextlib import contextmanager
 from hashlib import sha256
 from typing import BinaryIO
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sqlalchemy import func, insert, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -19,6 +19,8 @@ from app.modules.datasets.audit import record_dataset_denial
 from app.modules.datasets.models import Dataset, DatasetVersion
 from app.modules.datasets.upload_models import DatasetUpload
 from app.modules.datasets.upload_schemas import UploadCommand, UploadResponse
+from app.modules.jobs.enqueue import JobQueueError, enqueue_parse_job
+from app.modules.jobs.schemas import ParseJobRequest
 from app.storage.adapter import ObjectInfo, ObjectKey, S3ObjectStore, StorageCode, StorageError
 
 
@@ -79,10 +81,10 @@ def preflight_upload(engine, access_token, codec, command: UploadCommand, reques
         raise _unavailable() from None
 
 
-def _fingerprint(command: UploadCommand, size: int, checksum: str) -> str:
+def _fingerprint(command: UploadCommand, size: int, checksum: str, *, legacy=False) -> str:
     # Canonical encoding gives the metadata and exact original bytes one request identity.
     fields = (
-        "csv-v1",
+        "csv-v1" if legacy else "csv-v2",
         str(command.branch_id),
         command.kind,
         command.file_name,
@@ -90,6 +92,8 @@ def _fingerprint(command: UploadCommand, size: int, checksum: str) -> str:
         size,
         checksum,
     )
+    if not legacy:
+        fields += (command.delimiter,)
     return sha256(json.dumps(fields, separators=(",", ":")).encode()).hexdigest()
 
 
@@ -101,7 +105,7 @@ def _reservation(context, key_hash):
     )
 
 
-def _reserve(context, command, key_hash, fingerprint):
+def _reserve(context, command, key_hash, fingerprint, legacy_fingerprint):
     org = context.access.organization_id
     connection = context.connection
     connection.execute(
@@ -121,7 +125,7 @@ def _reserve(context, command, key_hash, fingerprint):
             DatasetUpload.storage_key, DatasetUpload.request_hash, DatasetUpload.result_version_id
         ).where(*_reservation(context, key_hash))
     ).one()
-    if record.request_hash != fingerprint:
+    if record.request_hash not in (fingerprint, legacy_fingerprint):
         raise UploadError(
             409, "IDEMPOTENCY_CONFLICT", "This idempotency key was used for a different request."
         )
@@ -189,18 +193,18 @@ def _finish(context, command, key_hash, key, info, request_id):
     connection, access = context.connection, context.access
     reservation = _reservation(context, key_hash)
     result = connection.execute(
-        select(DatasetUpload.result_version_id, DatasetUpload.storage_key)
+        select(
+            DatasetUpload.result_version_id, DatasetUpload.result_job_id, DatasetUpload.storage_key
+        )
         .where(*reservation)
         .with_for_update()
     ).one()
     if result.storage_key != key.value:
         raise _unavailable()
     version_id = result.result_version_id
+    job_id = result.result_job_id
     if version_id is None:
         version_id = _append_version(context, command, key, info)
-        connection.execute(
-            update(DatasetUpload).where(*reservation).values(result_version_id=version_id)
-        )
         record_success(
             connection,
             AuditEvent(
@@ -214,6 +218,25 @@ def _finish(context, command, key_hash, key, info, request_id):
                 outcome="succeeded",
                 request_id=request_id,
             ),
+        )
+        try:
+            job_id = enqueue_parse_job(
+                context,
+                ParseJobRequest(
+                    job_id=uuid4(),
+                    dataset_version_id=version_id,
+                    delimiter=command.delimiter,
+                    request_id=request_id,
+                ),
+            )
+        except JobQueueError as error:
+            if error.code == "JOB_SOURCE_INACTIVE" or error.status == 404:
+                raise UploadError(404, "NOT_FOUND", "Resource not found.") from None
+            raise _unavailable() from None
+        connection.execute(
+            update(DatasetUpload)
+            .where(*reservation)
+            .values(result_version_id=version_id, result_job_id=job_id)
         )
     version = connection.execute(
         select(DatasetVersion.dataset_id, DatasetVersion.ordinal).where(
@@ -233,6 +256,8 @@ def _finish(context, command, key_hash, key, info, request_id):
         state="uploaded",
         checksum=info.sha256,
         size=info.size,
+        job_id=job_id,
+        status_url=f"/api/v1/jobs/{job_id}" if job_id is not None else None,
     )
 
 
@@ -250,10 +275,15 @@ def upload_csv(
 ) -> UploadResponse:
     key_hash = sha256(command.idempotency_key.encode("ascii")).hexdigest()
     fingerprint = _fingerprint(command, size, checksum)
+    legacy_fingerprint = (
+        _fingerprint(command, size, checksum, legacy=True) if command.delimiter == "comma" else None
+    )
     info = ObjectInfo(size, checksum, "text/csv")
     try:
         with _upload_transaction(engine, access_token, codec, command, request_id) as context:
-            key, previous_result = _reserve(context, command, key_hash, fingerprint)
+            key, previous_result = _reserve(
+                context, command, key_hash, fingerprint, legacy_fingerprint
+            )
         _store_original(store, key, source, info, pending=previous_result is None)
         with _upload_transaction(engine, access_token, codec, command, request_id) as context:
             return _finish(context, command, key_hash, key, info, request_id)
