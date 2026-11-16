@@ -61,7 +61,7 @@ Customer Service, SLA, FX, прогнозы и интеграции с core bank
 
 | Компонент | Решение v1.2 |
 |---|---|
-| Web | Node.js 24.22.2, Next.js 16.4.3 App Router, React 19.3.1, strict TypeScript 6.0.3, Tailwind 4.3.3, Lucide 1.66.0; shell/status реализованы в 0.6. shadcn/ui, ECharts, TanStack Query, React Hook Form, Zod добавляются с соответствующими функциями. |
+| Web | Node.js 24.22.2, Next.js 16.4.5 App Router, React 19.3.1, strict TypeScript 6.0.3, Tailwind 4.3.3, Lucide 1.66.0; shell/status реализованы в 0.6. shadcn/ui, ECharts, TanStack Query, React Hook Form, Zod добавляются с соответствующими функциями. |
 | API | Python 3.14.10 (в пределах исходного требования 3.12+), FastAPI 0.162.0, Pydantic 2.14.2/settings 2.16.2, Uvicorn 0.54.0, SQLAlchemy 2.1.6, Alembic 1.20.1. Реализованы HTTP/database/identity/access foundations; банковская аналитика относится к следующим фазам. |
 | API contracts | Offline OpenAPI export, openapi-typescript 7.13.0, openapi-fetch 0.17.0; generator/build TS 5.9.3, root consumer TS 6.0.3. Текущие health contracts и dependency fixes: [contracts](api/contracts.md). |
 | Расчёты | PostgreSQL NUMERIC и Python Decimal; SQL-агрегации, стандартный CSV reader и openpyxl для XLSX. Polars добавляется только при подтверждённой потребности обработки, с тестом Decimal. Pandas/NumPy не являются обязательными зависимостями демо. |

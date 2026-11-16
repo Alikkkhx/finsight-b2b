@@ -52,7 +52,9 @@ Suite не поднимает и не останавливает сервисы;
 
 Для minimatch в ESLint 10.14.0, @eslint/config-array 0.23.5 и typescript-estree 8.72.1 заданы version-scoped overrides на 11.0.1: эти consumers уже используют named API, compatibility patch им не нужен. Причина — [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249); lint/types/tests и audit проверяются после изменения. Старый Redocly patch 0.5 сохранён. Из dependency policy не исключаются advisory IDs и не отключаются peer/declaration checks. Автоматически предложенное исключение возраста globals 17.14.0 удалено; выбран уже проверенный 16.4.0 без новых supply-chain policy exceptions.
 
-Релиз Next 16.4.3 проверен через npm registry и [официальные инструкции](https://nextjs.org/docs/app/getting-started/installation); учтён [security update 14.10.2026](https://nextjs.org/blog/nextjs-security-update-october-14-2026). Dynamic request-time rendering основан на [connection()](https://nextjs.org/docs/app/api-reference/functions/connection). Эти источники определяют используемые API, фактическое поведение подтверждается локальными проверками.
+Текущие версии Next.js и его ESLint-плагина — 16.4.5. Обновление устраняет CVE-2026-119790. [Запись в GitHub Advisory Database](https://github.com/advisories/GHSA-mfr8-8qww-v76h).
+
+В шаге 0.6 релиз Next 16.4.3 проверен через npm registry и [официальные инструкции](https://nextjs.org/docs/app/getting-started/installation); учтён [security update 14.10.2026](https://nextjs.org/blog/nextjs-security-update-october-14-2026). Dynamic request-time rendering основан на [connection()](https://nextjs.org/docs/app/api-reference/functions/connection). Эти источники определяют используемые API, фактическое поведение подтверждается локальными проверками.
 
 Tailwind/CSS tokens и native controls достаточны для этого экрана. Form/query/chart libraries вводятся вместе с соответствующими пользовательскими функциями. Safety headers и loopback restrictions не заменяют будущие auth/tenant/branch policies и финальный product security review.
 

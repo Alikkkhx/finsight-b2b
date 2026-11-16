@@ -82,6 +82,8 @@ Storage versions 0.8: boto3/botocore 1.43.123, SeaweedFS 4.52, HAProxy 3.2.26-al
 
 Queue versions 0.7: Celery 5.6.3, Kombu 5.6.2, redis-py 6.4.0; Redis server 8.10.3 и Python/uv builder images закреплены digest. Lockfile не содержит экспериментального Kombu 5.7.0rc1, выбран stable-compatible client. В 0.7 изменились транзитивные зависимости, включая tzdata 2026.4 после resolver; backend regressions и runtime проверяются с итоговым lockfile.
 
+В шаге 2.12 Next.js и его ESLint-плагин обновлены до 16.4.5. [Приёмка 2.12](validation/step-2.12.md).
+
 Web versions 0.6: Next 16.4.3, React/DOM 19.3.1, @types/react/DOM 19.3.0, Tailwind/postcss adapter 4.3.3, Lucide 1.66.0, IBM Plex Sans Variable 5.3.0, server-only 0.0.1, ESLint 10.14.0, @eslint/js 10.0.1, @next/eslint-plugin-next 16.4.3, typescript-eslint 8.72.1, react-hooks plugin 7.1.1, globals 16.4.0, Playwright 1.64.1, axe 4.14.0; TS 6.0.3. Прямые версии закреплены в manifests/lockfile, package metadata и совместимость проверены. API/DB/OpenAPI зависимости этого шага не менялись. Lifecycle scripts по-прежнему выключены; необходимые SWC/oxide platform binaries приходят как optional packages, браузер ставится явной командой или выбирается из установленных по web instructions.
 
 Перед использованием contracts в другом workspace выполнить contracts:build. После изменения API регенерировать файлы, проверить diff и добавить тесты поведения API; один generated snapshot их не заменяет. Отдельный offline набор экспорта: `uv run --locked pytest apps/api/tests/test_openapi_export.py -q -W error`.
