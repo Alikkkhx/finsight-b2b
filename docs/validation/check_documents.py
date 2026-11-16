@@ -63,11 +63,11 @@ readme = texts[ROOT / "README.md"]
 agents = texts[ROOT / "AGENTS.md"]
 requirements = texts[ROOT / "docs/requirements.md"]
 check(
-    re.findall(r'(?m)^<a id="section-(\d+)"></a>$', spec) == [str(i) for i in range(1, 25)],
-    "Spec anchors 1..24",
+    re.findall(r'(?m)^<a id="section-(\d+)"></a>$', spec) == [str(i) for i in range(1, 26)],
+    "Spec anchors 1..25",
 )
 check(
-    re.findall(r"(?m)^\*\*(\d+)\. ", spec) == [str(i) for i in range(1, 25)], "Spec sections 1..24"
+    re.findall(r"(?m)^\*\*(\d+)\. ", spec) == [str(i) for i in range(1, 26)], "Spec sections 1..25"
 )
 check("Technical Specification v1.2" in spec, "Spec version")
 check("ТЗ v1.2" in readme, "README specification version")
