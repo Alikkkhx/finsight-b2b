@@ -1,6 +1,8 @@
 """Deterministic row conversions for schema 1 of disbursements."""
 
 import re
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -71,7 +73,9 @@ def _timestamp(value: str, rule: MappingColumn) -> datetime:
     return earlier.astimezone(UTC)
 
 
-def _convert(value: str, rule: MappingColumn, row: int) -> str | Decimal | datetime:
+def convert_disbursement_cell(
+    value: str, rule: MappingColumn, row: int
+) -> str | Decimal | datetime:
     value = value.strip() if rule.trim else value
     name = rule.target_field
     if not value.strip():
@@ -94,14 +98,15 @@ def _convert(value: str, rule: MappingColumn, row: int) -> str | Decimal | datet
     raise DisbursementValueError("INVALID_VALUE", row, name) from None
 
 
-def map_disbursements(
+@contextmanager
+def mapped_csv_records(
     original: BinaryIO,
     rules: MappingRequest,
     *,
     max_rows: int,
     max_columns: int,
     deadline: float,
-) -> tuple[Disbursement, ...]:
+) -> Iterator[tuple[list[tuple[int, MappingColumn]], Iterator[list[str]]]]:
     with csv_records(
         original,
         CSV_DELIMITER_CHARS[rules.delimiter],
@@ -116,11 +121,25 @@ def map_disbursements(
             if rule.source_column not in indices:
                 raise DisbursementValueError("MAPPING_SOURCE_COLUMN_MISSING", 1, rule.target_field)
             selected.append((indices[rule.source_column], rule))
+        yield selected, records
 
+
+def map_disbursements(
+    original: BinaryIO,
+    rules: MappingRequest,
+    *,
+    max_rows: int,
+    max_columns: int,
+    deadline: float,
+) -> tuple[Disbursement, ...]:
+    with mapped_csv_records(
+        original, rules, max_rows=max_rows, max_columns=max_columns, deadline=deadline
+    ) as (selected, records):
         result = []
         for row, values in enumerate(records, 2):
             mapped = {
-                rule.target_field: _convert(values[index], rule, row) for index, rule in selected
+                rule.target_field: convert_disbursement_cell(values[index], rule, row)
+                for index, rule in selected
             }
             result.append(
                 Disbursement(

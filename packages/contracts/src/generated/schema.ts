@@ -137,6 +137,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/datasets/{dataset_id}/quality": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read */
+        get: operations["getDatasetQuality"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/datasets/{dataset_id}/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Validate */
+        post: operations["validateDatasetQuality"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/datasets/uploads": {
         parameters: {
             query?: never;
@@ -514,6 +548,72 @@ export interface components {
             row_count: number;
             /** Rows */
             rows: string[][] | null;
+        };
+        /** QualityIssue */
+        QualityIssue: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "REQUIRED_VALUE" | "INVALID_VALUE" | "DUPLICATE_EVENT_KEY";
+            /**
+             * Field
+             * @enum {string}
+             */
+            field: "event_key" | "loan_key" | "application_key" | "disbursement_at" | "amount" | "currency" | "status";
+            /** Row */
+            row: number;
+        };
+        /** QualityReportResponse */
+        QualityReportResponse: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Dataset Id
+             * Format: uuid
+             */
+            dataset_id: string;
+            /**
+             * Dataset Version Id
+             * Format: uuid
+             */
+            dataset_version_id: string;
+            /** Error Count */
+            error_count: number;
+            /** Errors */
+            errors: components["schemas"]["QualityIssue"][];
+            /**
+             * Mapping Id
+             * Format: uuid
+             */
+            mapping_id: string;
+            /** Mapping Version */
+            mapping_version: number;
+            /**
+             * Report Id
+             * Format: uuid
+             */
+            report_id: string;
+            /** Row Count */
+            row_count: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "validated" | "rejected";
+        };
+        /** QualityRequest */
+        QualityRequest: {
+            /**
+             * Dataset Version Id
+             * Format: uuid
+             */
+            dataset_version_id: string;
+            /** Mapping Version */
+            mapping_version: number;
         };
         /** ReadyChecks */
         ReadyChecks: {
@@ -2055,6 +2155,357 @@ export interface operations {
                     "Cache-Control"?: "no-store";
                     /** @description Seconds before retrying. */
                     "Retry-After"?: number;
+                    /** @description Server-generated correlation identifier. */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    /** @description Responses must not be cached. */
+                    "Cache-Control"?: "no-store";
+                    /** @description Server-generated correlation identifier. */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    /** @description Responses must not be cached. */
+                    "Cache-Control"?: "no-store";
+                    /** @description Server-generated correlation identifier. */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getDatasetQuality: {
+        parameters: {
+            query: {
+                /** @description Exact dataset version. */
+                dataset_version_id: string;
+                mapping_version: number;
+            };
+            header?: never;
+            path: {
+                dataset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Responses must not be cached. */
+                    "Cache-Control"?: "no-store";
+                    /** @description Server-generated correlation identifier. */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QualityReportResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    /** @description Responses must not be cached. */
+                    "Cache-Control"?: "no-store";
+                    /** @description Server-generated correlation identifier. */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    /** @description Responses must not be cached. */
+                    "Cache-Control"?: "no-store";
+                    /** @description Server-generated correlation identifier. */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    /** @description Responses must not be cached. */
+                    "Cache-Control"?: "no-store";
+                    /** @description Server-generated correlation identifier. */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    /** @description Responses must not be cached. */
+                    "Cache-Control"?: "no-store";
+                    /** @description Server-generated correlation identifier. */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    /** @description Responses must not be cached. */
+                    "Cache-Control"?: "no-store";
+                    /** @description Server-generated correlation identifier. */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    /** @description Responses must not be cached. */
+                    "Cache-Control"?: "no-store";
+                    /** @description Server-generated correlation identifier. */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    /** @description Responses must not be cached. */
+                    "Cache-Control"?: "no-store";
+                    /** @description Server-generated correlation identifier. */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    /** @description Responses must not be cached. */
+                    "Cache-Control"?: "no-store";
+                    /** @description Server-generated correlation identifier. */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    /** @description Responses must not be cached. */
+                    "Cache-Control"?: "no-store";
+                    /** @description Server-generated correlation identifier. */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    /** @description Responses must not be cached. */
+                    "Cache-Control"?: "no-store";
+                    /** @description Server-generated correlation identifier. */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    /** @description Responses must not be cached. */
+                    "Cache-Control"?: "no-store";
+                    /** @description Server-generated correlation identifier. */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    validateDatasetQuality: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Exact configured origin; the browser supplies this header. */
+                Origin: string;
+                /** @description Signed token returned by getAuthCsrf; must match the CSRF cookie. */
+                "X-CSRF-Token": string;
+            };
+            path: {
+                dataset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QualityRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Responses must not be cached. */
+                    "Cache-Control"?: "no-store";
+                    /** @description Server-generated correlation identifier. */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QualityReportResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    /** @description Responses must not be cached. */
+                    "Cache-Control"?: "no-store";
+                    /** @description Server-generated correlation identifier. */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    /** @description Responses must not be cached. */
+                    "Cache-Control"?: "no-store";
+                    /** @description Server-generated correlation identifier. */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    /** @description Responses must not be cached. */
+                    "Cache-Control"?: "no-store";
+                    /** @description Server-generated correlation identifier. */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    /** @description Responses must not be cached. */
+                    "Cache-Control"?: "no-store";
+                    /** @description Server-generated correlation identifier. */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    /** @description Responses must not be cached. */
+                    "Cache-Control"?: "no-store";
+                    /** @description Server-generated correlation identifier. */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    /** @description Responses must not be cached. */
+                    "Cache-Control"?: "no-store";
+                    /** @description Server-generated correlation identifier. */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    /** @description Responses must not be cached. */
+                    "Cache-Control"?: "no-store";
+                    /** @description Server-generated correlation identifier. */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    /** @description Responses must not be cached. */
+                    "Cache-Control"?: "no-store";
+                    /** @description Server-generated correlation identifier. */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    /** @description Responses must not be cached. */
+                    "Cache-Control"?: "no-store";
                     /** @description Server-generated correlation identifier. */
                     "X-Request-ID"?: string;
                     [name: string]: unknown;

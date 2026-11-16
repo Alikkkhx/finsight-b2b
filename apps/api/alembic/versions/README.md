@@ -22,4 +22,6 @@ Revision 0004 добавляет пять roles/grants tables с composite ident
 
 Ревизия 0012 добавляет `job_routes`, закрытые SQL-переходы и счётчики разбора CSV. Downgrade до 0011 допустим на отдельной БД без истории исполнения или публикации. [ADR-0031](../../../../docs/decisions/0031-parse-job-execution.md).
 
-Текущий head 0013 связывает квитанцию загрузки с заданием. Downgrade до 0012 отклоняется при наличии сохранённых ссылок. [ADR-0032](../../../../docs/decisions/0032-upload-parse-jobs.md).
+Ревизия 0013 связывает квитанцию загрузки с заданием. Downgrade до 0012 отклоняется при наличии сохранённых ссылок. [ADR-0032](../../../../docs/decisions/0032-upload-parse-jobs.md).
+
+Текущий head 0014 добавляет `quality_reports` и аудит `dataset.validate`. Откат до 0013 блокируется при наличии отчётов или аудита. [ADR-0034](../../../../docs/decisions/0034-dataset-quality-reports.md).

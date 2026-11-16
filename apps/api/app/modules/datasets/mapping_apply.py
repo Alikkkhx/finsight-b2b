@@ -37,26 +37,31 @@ class MappedDisbursements:
     rows: tuple[Disbursement, ...] = field(repr=False)
 
 
+def load_mapping_rules(context, source, ref, mapping_version):
+    if (source.kind, source.schema_version) != (MAPPING_KIND, MAPPING_SCHEMA_VERSION):
+        raise DatasetSourceError(
+            422, "UNSUPPORTED_MAPPING_SCHEMA", "Column mapping is unavailable for this schema."
+        )
+    mapping = read_mapping_revision(context, source, ref, mapping_version)
+    rules = MappingRequest(
+        dataset_version_id=ref.version_id,
+        expected_mapping_version=None,
+        delimiter=mapping.delimiter,
+        columns=mapping.columns,
+    )
+    if (
+        mapping.schema_version != source.schema_version
+        or mapping_checksum(rules, source.schema_version) != mapping.checksum
+    ):
+        raise DatasetSourceError(
+            409, "MAPPING_RULES_MISMATCH", "Saved mapping failed verification."
+        )
+    return mapping, rules
+
+
 def _snapshot(engine, token, codec, ref, mapping_version):
     with dataset_source_access(engine, token, codec, ref) as (context, source):
-        if (source.kind, source.schema_version) != (MAPPING_KIND, MAPPING_SCHEMA_VERSION):
-            raise DatasetSourceError(
-                422, "UNSUPPORTED_MAPPING_SCHEMA", "Column mapping is unavailable for this schema."
-            )
-        mapping = read_mapping_revision(context, source, ref, mapping_version)
-        rules = MappingRequest(
-            dataset_version_id=ref.version_id,
-            expected_mapping_version=None,
-            delimiter=mapping.delimiter,
-            columns=mapping.columns,
-        )
-        if (
-            mapping.schema_version != source.schema_version
-            or mapping_checksum(rules, source.schema_version) != mapping.checksum
-        ):
-            raise DatasetSourceError(
-                409, "MAPPING_RULES_MISMATCH", "Saved mapping failed verification."
-            )
+        mapping, rules = load_mapping_rules(context, source, ref, mapping_version)
         return source, mapping, rules
 
 

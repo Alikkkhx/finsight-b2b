@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 
 import pytest
-from app.modules.datasets.disbursement_rows import DisbursementValueError, _convert
+from app.modules.datasets.disbursement_rows import DisbursementValueError, convert_disbursement_cell
 from app.modules.datasets.mapping_schemas import MappingColumn
 
 
@@ -12,7 +12,7 @@ from app.modules.datasets.mapping_schemas import MappingColumn
 def test_invalid_amounts_do_not_leak_cells(raw):
     rule = MappingColumn(source_column="amount", target_field="amount", decimal_separator=",")
     with pytest.raises(DisbursementValueError) as failure:
-        _convert(raw, rule, 9)
+        convert_disbursement_cell(raw, rule, 9)
     assert (failure.value.code, failure.value.row, failure.value.field_name) == (
         "INVALID_VALUE",
         9,
@@ -24,7 +24,9 @@ def test_full_precision_amount_and_configured_trim():
     rule = MappingColumn(
         source_column="amount", target_field="amount", decimal_separator=",", trim=True
     )
-    assert _convert(" 999999999999999999,99 ", rule, 2) == Decimal("999999999999999999.99")
+    assert convert_disbursement_cell(" 999999999999999999,99 ", rule, 2) == Decimal(
+        "999999999999999999.99"
+    )
 
 
 @pytest.mark.parametrize(
@@ -47,7 +49,7 @@ def test_explicit_date_formats_and_exact_utc(raw, format_name, zone, expected):
         datetime_format=format_name,
         source_timezone=zone,
     )
-    assert _convert(raw, rule, 2) == expected
+    assert convert_disbursement_cell(raw, rule, 2) == expected
 
 
 @pytest.mark.parametrize("raw", ["2024-02-29T23:30:00", "2026-02-30T09:15", "2026-10-01T09:15Z"])
@@ -59,5 +61,5 @@ def test_invalid_or_ambiguous_local_time(raw):
         source_timezone="Asia/Almaty",
     )
     with pytest.raises(DisbursementValueError) as failure:
-        _convert(raw, rule, 2)
+        convert_disbursement_cell(raw, rule, 2)
     assert failure.value.code == "INVALID_VALUE"

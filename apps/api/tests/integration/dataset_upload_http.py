@@ -70,6 +70,7 @@ def remove_upload_fixture(owner, store, bank):
             "job_attempts",
             "outbox_events",
             "jobs",
+            "quality_reports",
             "dataset_mappings",
             "dataset_versions",
             "datasets",
@@ -483,6 +484,7 @@ def test_upload_concurrent_replay_produces_one_version_and_blob(live_upload):
 def audit_fault(owner, bank, *, action="dataset.upload"):
     assert action in {
         "dataset.upload",
+        "dataset.validate",
         "dataset.preview",
         "dataset.map",
         "job.queue",

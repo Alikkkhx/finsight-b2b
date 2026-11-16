@@ -15,6 +15,7 @@ from app.modules.auth.sessions.models import AuthSession, RefreshToken
 from app.modules.branches.models import Branch
 from app.modules.datasets.mapping_models import DatasetMapping
 from app.modules.datasets.models import Dataset, DatasetVersion
+from app.modules.datasets.quality_models import QualityReport
 from app.modules.datasets.upload_models import DatasetUpload
 from app.modules.jobs.models import Job, JobAttempt, JobRoute, OutboxEvent
 from app.modules.organizations.models import Organization
@@ -34,6 +35,7 @@ __all__ = [
     "JobRoute",
     "Organization",
     "OutboxEvent",
+    "QualityReport",
     "Role",
     "RefreshToken",
     "User",

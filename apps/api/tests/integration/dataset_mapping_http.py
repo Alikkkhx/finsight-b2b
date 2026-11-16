@@ -551,3 +551,127 @@ def test_apply_uses_the_exact_saved_revision_and_version(live_upload, direct_cli
     with pytest.raises(DatasetSourceError) as failure:
         apply_saved_mapping(browser, store, original, 1)
     assert (failure.value.status, failure.value.code) == (409, "DATASET_SOURCE_MISMATCH")
+
+
+def _quality_path(original, operation):
+    return f"/api/v1/datasets/{original['dataset_id']}/{operation}"
+
+
+def _quality_arguments(original, ordinal):
+    return {"dataset_version_id": original["dataset_version_id"], "mapping_version": ordinal}
+
+
+def test_quality_clean_report_is_immutable_and_scoped(live_upload, direct_clients):
+    owner, _, origin, bank, edge_client = live_upload
+    own, foreign = bank(), bank()
+    browser, other, viewer = direct_clients(), direct_clients(), direct_clients()
+    headers = login(browser, DIRECT_ORIGIN, own)
+    login(other, DIRECT_ORIGIN, foreign)
+    viewer_email, _ = add_staff(browser, headers, own, "viewer")
+    login(viewer, DIRECT_ORIGIN, own, email=viewer_email)
+    original = upload_source(browser, headers, own)
+    mapping = mapping_request(original)
+    saved = assert_mapping(save_mapping(browser, headers, original, mapping), original, 1, mapping)
+    arguments = _quality_arguments(original, 1)
+    quality = _quality_path(original, "quality")
+    validate = _quality_path(original, "validate")
+    assert_error(edge_client().get(quality, params=arguments), 401, "UNAUTHENTICATED")
+    assert_error(browser.get(quality, params=arguments), 404, "NOT_FOUND")
+    assert_error(browser.post(validate, json=arguments), 403, "FORBIDDEN")
+
+    with audit_fault(owner, own, action="dataset.validate"):
+        assert_error(
+            browser.post(validate, headers=headers, json=arguments), 503, "QUALITY_UNAVAILABLE"
+        )
+    assert_error(browser.get(quality, params=arguments), 404, "NOT_FOUND")
+
+    response = browser.post(validate, headers=headers, json=arguments)
+    assert response.status_code == 200
+    report = response.json()
+    assert report == {
+        "report_id": str(UUID(report["report_id"])),
+        "dataset_id": original["dataset_id"],
+        "dataset_version_id": original["dataset_version_id"],
+        "mapping_id": saved["mapping_id"],
+        "mapping_version": 1,
+        "state": "validated",
+        "row_count": 1,
+        "error_count": 0,
+        "errors": [],
+        "created_at": report["created_at"],
+    }
+    read = browser.get(quality, params=arguments)
+    assert read.headers["cache-control"] == "no-store"
+    assert read.json() == report
+    replay = browser.post(validate, headers=headers, json=arguments)
+    assert replay.json() == report
+    events = audit_for_requests(
+        owner, own, tuple(UUID(r.headers["x-request-id"]) for r in (response, replay))
+    )
+    (event,) = events
+    assert (
+        event["action"] == "dataset.validate" and str(event["resource_id"]) == report["report_id"]
+    )
+    assert PRIVATE_VALUE not in response.text and PRIVATE_VALUE not in read.text
+    engine = browser.app.state.auth_resources.engine
+    report_id = UUID(report["report_id"])
+    select_report = text("SELECT id FROM app.quality_reports WHERE id = :id")
+    with engine.connect() as connection:
+        assert connection.scalar(select_report, {"id": report_id}) is None
+    with tenant_transaction(engine, foreign.id) as connection:
+        assert connection.scalar(select_report, {"id": report_id}) is None
+    with tenant_transaction(engine, own.id) as connection:
+        assert connection.scalar(select_report, {"id": report_id}) == report_id
+    assert_error(other.get(quality, params=arguments), 404, "NOT_FOUND")
+    assert_error(viewer.get(quality, params=arguments), 403, "FORBIDDEN")
+    assert_error(browser.get(quality, params=_quality_arguments(original, 2)), 404, "NOT_FOUND")
+
+
+def test_quality_reports_invalid_values_and_duplicate_keys_after_preview(
+    live_upload, direct_clients
+):
+    _, _, _, bank, _ = live_upload
+    own = bank()
+    browser = direct_clients()
+    headers = login(browser, DIRECT_ORIGIN, own)
+    valid = b"".join(
+        CSV_BODY.replace(PRIVATE_VALUE.encode(), f"event-{i}".encode()) for i in range(25)
+    )
+    bad = b" event-0 ;;A-001;2026-02-30T12:00;-123,45;USD;pending\n"
+    original = upload_source(browser, headers, own, payload=CSV_HEADER + valid + bad)
+    mapping = with_column(mapping_request(original), "event_key", trim=True)
+    assert_mapping(save_mapping(browser, headers, original, mapping), original, 1, mapping)
+    arguments = _quality_arguments(original, 1)
+    response = browser.post(_quality_path(original, "validate"), headers=headers, json=arguments)
+    assert response.status_code == 200
+    report = response.json()
+    assert (report["state"], report["row_count"], report["error_count"]) == ("rejected", 26, 6)
+    assert {(issue["row"], issue["field"], issue["code"]) for issue in report["errors"]} == {
+        (27, "amount", "INVALID_VALUE"),
+        (27, "currency", "INVALID_VALUE"),
+        (27, "disbursement_at", "INVALID_VALUE"),
+        (27, "event_key", "DUPLICATE_EVENT_KEY"),
+        (27, "loan_key", "REQUIRED_VALUE"),
+        (27, "status", "INVALID_VALUE"),
+    }
+    assert all(set(issue) == {"row", "field", "code"} for issue in report["errors"])
+    assert all(value not in response.text for value in ("event-0", "-123,45", "USD", "pending"))
+
+
+def test_quality_persists_only_the_first_thousand_issues(live_upload, direct_clients):
+    _, _, _, bank, _ = live_upload
+    own = bank()
+    browser = direct_clients()
+    headers = login(browser, DIRECT_ORIGIN, own)
+    original = upload_source(browser, headers, own, payload=CSV_HEADER + CSV_BODY * 1003)
+    mapping = mapping_request(original)
+    assert_mapping(save_mapping(browser, headers, original, mapping), original, 1, mapping)
+    arguments = _quality_arguments(original, 1)
+    validated = browser.post(_quality_path(original, "validate"), headers=headers, json=arguments)
+    assert validated.status_code == 200
+    report = browser.get(_quality_path(original, "quality"), params=arguments).json()
+    assert (report["state"], report["row_count"], report["error_count"]) == ("rejected", 1003, 1002)
+    assert report["errors"] == [
+        {"row": row, "field": "event_key", "code": "DUPLICATE_EVENT_KEY"} for row in range(3, 1003)
+    ]
+    assert PRIVATE_VALUE not in validated.text
