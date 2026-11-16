@@ -21,6 +21,7 @@ from dataset_upload_http import (
 )
 from dataset_upload_http import live_upload as live_upload
 from fastapi.testclient import TestClient
+from jobs_http import wait_for_terminal
 from sqlalchemy import text
 
 ROW_PERMISSION = "customer_evidence:read"
@@ -170,11 +171,13 @@ def test_preview_reads_the_requested_original_version_and_bounds_the_sample(live
 
 
 def test_preview_requires_an_explicit_row_grant_and_honors_its_revocation(live_upload):
-    _, _, origin, bank, client = live_upload
+    owner, _, origin, bank, client = live_upload
     own = bank()
     admin = client()
     headers = login(admin, origin, own)
     version = upload_original(admin, headers, own, b"application\nSYNTHETIC-PRIVATE-VALUE\n")
+    # The worker takes the same organization lock that protects access changes.
+    assert wait_for_terminal(owner, own, UUID(version["job_id"]))["state"] == "succeeded"
     columns = ["application"]
 
     redacted = preview(admin, version)
@@ -211,6 +214,8 @@ def test_revocation_during_source_read_hides_the_parse_error(live_upload, monkey
     headers = login(admin, origin, own)
     payload = b"application,note\n" + b"A,ok\n" * 21 + b'B,"SYNTHETIC-PRIVATE-TAIL'
     version = upload_original(admin, headers, own, payload)
+    job = wait_for_terminal(owner, own, UUID(version["job_id"]))
+    assert (job["state"], job["error_code"]) == ("failed", "INVALID_CSV")
     email, analyst_id = add_staff(
         admin, headers, own, "bank_analyst", permissions=(ROW_PERMISSION,)
     )

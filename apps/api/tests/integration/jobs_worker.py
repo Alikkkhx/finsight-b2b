@@ -3,7 +3,6 @@
 import json
 from hashlib import sha256
 from io import BytesIO
-from time import monotonic, sleep
 from uuid import UUID, uuid4
 
 import pytest
@@ -30,6 +29,7 @@ from jobs_http import (
     CSV,
     PRIVATE_SOURCE_VALUE,
     assert_status,
+    current_job,
     enqueue,
     enqueue_with_lost_publication,
     job_rows,
@@ -37,27 +37,11 @@ from jobs_http import (
     signed_transaction,
     status_path,
     upload_original,
+    wait_for_terminal,
 )
 from jobs_http import runtime as runtime
 from pydantic import SecretStr
 from sqlalchemy import text
-
-
-def current_job(owner, bank, command):
-    (job,) = job_rows(owner, bank, "jobs", command.job_id)
-    assert job["id"] == command.job_id
-    return job
-
-
-def wait_for_terminal(owner, bank, command):
-    # Include one durable re-publication window plus the bounded file operation.
-    deadline = monotonic() + 55
-    while monotonic() < deadline:
-        job = current_job(owner, bank, command)
-        if job["state"] in ("succeeded", "failed", "cancelled"):
-            return job
-        sleep(0.2)
-    pytest.fail(f"CSV job did not reach a terminal state (last state: {job['state']})")
 
 
 def attempts_for(owner, bank, command):
@@ -134,7 +118,7 @@ def test_dispatch_parses_exact_original_once_and_keeps_only_counts(
     versions = {row["id"]: row for row in rows(owner, own, "dataset_versions")}
     assert enqueue(runtime, browser, command) == command.job_id
 
-    job = wait_for_terminal(owner, own, command)
+    job = wait_for_terminal(owner, own, command.job_id)
     (attempt,) = attempts_for(owner, own, command)
     (event,) = job_rows(owner, own, "outbox_events", command.job_id)
     assert (job["state"], job["error_code"], job["parsed_rows"], job["parsed_columns"]) == (
@@ -150,7 +134,7 @@ def test_dispatch_parses_exact_original_once_and_keeps_only_counts(
     check_status(browser, command, job, [attempt])
 
     duplicate_delivery(command)
-    assert current_job(owner, own, command) == job
+    assert current_job(owner, own, command.job_id) == job
     assert attempts_for(owner, own, command) == [attempt]
     assert job_rows(owner, own, "outbox_events", command.job_id) == [event]
     assert {row["id"]: row for row in rows(owner, own, "dataset_versions")} == versions
@@ -212,7 +196,7 @@ def test_parse_failure_is_terminal_and_hides_source(
     if fault != "invalid_csv":
         wake_route(owner, own, command)
 
-    job = wait_for_terminal(owner, own, command)
+    job = wait_for_terminal(owner, own, command.job_id)
     (attempt,) = attempts_for(owner, own, command)
     assert (job["state"], job["error_code"], job["parsed_rows"], job["parsed_columns"]) == (
         "failed",
@@ -234,7 +218,7 @@ def test_missing_original_retries_until_attempt_limit(live_upload, direct_client
     store.delete(ObjectKey(version["storage_key"]))
     assert enqueue(runtime, browser, command) == command.job_id
 
-    job = wait_for_terminal(owner, own, command)
+    job = wait_for_terminal(owner, own, command.job_id)
     attempts = attempts_for(owner, own, command)
     assert (job["state"], job["error_code"]) == ("failed", "SOURCE_UNAVAILABLE")
     assert [row["ordinal"] for row in attempts] == [1, 2, 3]
@@ -255,11 +239,11 @@ def test_dispatch_recovers_a_lost_publication(live_upload, direct_clients, runti
     enqueue_with_lost_publication(runtime, browser, command)
     (before,) = job_rows(owner, own, "outbox_events", command.job_id)
     assert before["published_at"] is not None
-    assert current_job(owner, own, command)["state"] == "queued"
+    assert current_job(owner, own, command.job_id)["state"] == "queued"
     assert not attempts_for(owner, own, command)
 
     wake_route(owner, own, command)
-    assert wait_for_terminal(owner, own, command)["state"] == "succeeded"
+    assert wait_for_terminal(owner, own, command.job_id)["state"] == "succeeded"
     (attempt,) = attempts_for(owner, own, command)
     (after,) = job_rows(owner, own, "outbox_events", command.job_id)
     assert (attempt["ordinal"], attempt["state"]) == (1, "succeeded")
@@ -281,11 +265,11 @@ def test_dispatch_recovers_an_expired_worker_attempt(live_upload, direct_clients
 
     duplicate_delivery(command)
     (running,) = attempts_for(owner, own, command)
-    assert current_job(owner, own, command)["state"] == "running"
+    assert current_job(owner, own, command.job_id)["state"] == "running"
     assert (running["id"], running["state"]) == (first, "running")
 
     wake_route(owner, own, command, expire_attempt=True)
-    job = wait_for_terminal(owner, own, command)
+    job = wait_for_terminal(owner, own, command.job_id)
     attempts = attempts_for(owner, own, command)
     assert (job["state"], job["parsed_rows"], job["parsed_columns"]) == ("succeeded", 1, 2)
     assert [(row["ordinal"], row["state"], row["error_code"]) for row in attempts] == [
@@ -310,7 +294,7 @@ def test_upload_dispatches_and_replays_the_same_job(live_upload, direct_clients)
     )
     receipt = successful_upload(response, payload, 1)
     command = parse_request(receipt).model_copy(update={"job_id": UUID(receipt["job_id"])})
-    job = wait_for_terminal(owner, own, command)
+    job = wait_for_terminal(owner, own, command.job_id)
     assert (job["state"], job["delimiter"], job["parsed_rows"], job["parsed_columns"]) == (
         "succeeded",
         "semicolon",

@@ -2,6 +2,7 @@
 
 from contextlib import contextmanager
 from datetime import datetime, timedelta
+from time import monotonic, sleep
 from uuid import UUID, uuid4
 
 import pytest
@@ -103,6 +104,24 @@ def job_rows(owner, bank, table, job_id):
             .mappings()
             .all()
         )
+
+
+def current_job(owner, bank, job_id):
+    (job,) = job_rows(owner, bank, "jobs", job_id)
+    assert job["id"] == job_id
+    return job
+
+
+def wait_for_terminal(owner, bank, job_id):
+    # Include one durable re-publication window plus the bounded file operation.
+    deadline = monotonic() + 55
+    while True:
+        job = current_job(owner, bank, job_id)
+        if job["state"] in ("succeeded", "failed", "cancelled"):
+            return job
+        if monotonic() >= deadline:
+            pytest.fail(f"CSV job did not reach a terminal state (last state: {job['state']})")
+        sleep(0.2)
 
 
 def test_parse_enqueue_is_atomic_idempotent_and_audited(live_upload, direct_clients, runtime):
