@@ -2,7 +2,7 @@
 
 import re
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 from datetime import UTC, datetime
 from decimal import Decimal
 from io import BytesIO
@@ -656,6 +656,11 @@ def test_quality_reports_invalid_values_and_duplicate_keys_after_preview(
     }
     assert all(set(issue) == {"row", "field", "code"} for issue in report["errors"])
     assert all(value not in response.text for value in ("event-0", "-123,45", "USD", "pending"))
+    assert_error(
+        browser.post(_quality_path(original, "import"), headers=headers, json=arguments),
+        409,
+        "IMPORT_REQUIRES_VALIDATION",
+    )
 
 
 def test_quality_persists_only_the_first_thousand_issues(live_upload, direct_clients):
@@ -675,3 +680,133 @@ def test_quality_persists_only_the_first_thousand_issues(live_upload, direct_cli
         {"row": row, "field": "event_key", "code": "DUPLICATE_EVENT_KEY"} for row in range(3, 1003)
     ]
     assert PRIVATE_VALUE not in validated.text
+
+
+@contextmanager
+def _late_staging_fault(owner, bank):
+    name = "staged_write_fault_" + uuid4().hex
+    with owner.begin() as connection:
+        connection.execute(
+            text(
+                f"CREATE FUNCTION app.{name}() RETURNS trigger LANGUAGE plpgsql AS $$ "
+                "BEGIN RAISE EXCEPTION 'Synthetic staging write fault'; END $$"
+            )
+        )
+        connection.execute(
+            text(
+                f"CREATE TRIGGER {name} BEFORE INSERT ON app.staged_disbursements "
+                "FOR EACH ROW "
+                f"WHEN (NEW.organization_id='{bank.id}'::uuid AND NEW.row_number=502) "
+                f"EXECUTE FUNCTION app.{name}()"
+            )
+        )
+    try:
+        yield
+    finally:
+        with owner.begin() as connection:
+            connection.execute(text(f"DROP TRIGGER {name} ON app.staged_disbursements"))
+            connection.execute(text(f"DROP FUNCTION app.{name}()"))
+
+
+def _staging_counts(owner, bank):
+    with tenant_transaction(owner, bank.id) as connection:
+        return tuple(
+            connection.scalar(
+                text(f"SELECT count(*) FROM app.{table} WHERE organization_id=:org"),
+                {"org": bank.id},
+            )
+            for table in ("import_runs", "staged_disbursements")
+        )
+
+
+def test_import_stages_all_rows_once_and_rolls_back_faults(live_upload, direct_clients):
+    owner, store, origin, bank, edge_client = live_upload
+    own, foreign = bank(), bank()
+    browser, other = direct_clients(), direct_clients()
+    headers = login(browser, DIRECT_ORIGIN, own)
+    other_headers = login(other, DIRECT_ORIGIN, foreign)
+    body = CSV_BODY.replace(b"2500,00", b"9007199254740993,01")
+    data = b"".join(
+        body.replace(PRIVATE_VALUE.encode(), f"{PRIVATE_VALUE}-{index}".encode())
+        for index in range(501)
+    )
+    original = upload_source(browser, headers, own, payload=CSV_HEADER + data)
+    mapping = mapping_request(original)
+    saved = assert_mapping(save_mapping(browser, headers, original, mapping), original, 1, mapping)
+    arguments = _quality_arguments(original, 1)
+    route = _quality_path(original, "import")
+
+    anonymous = edge_client().post(route, json=arguments, headers={"Origin": origin})
+    assert_error(anonymous, 401, "UNAUTHENTICATED")
+    assert_error(browser.post(route, json=arguments), 403, "FORBIDDEN")
+    assert_error(
+        browser.post(route, headers=headers, json=arguments), 409, "IMPORT_REQUIRES_VALIDATION"
+    )
+    assert _staging_counts(owner, own) == (0, 0)
+    validation = browser.post(_quality_path(original, "validate"), headers=headers, json=arguments)
+    assert validation.status_code == 200 and validation.json()["state"] == "validated"
+    assert_error(other.post(route, headers=other_headers, json=arguments), 404, "NOT_FOUND")
+
+    (version,) = rows(owner, own, "dataset_versions")
+    key = ObjectKey(version["storage_key"])
+    store.delete(key)
+    altered = (CSV_HEADER + data).replace(b"9007199254740993,01", b"9007199254740993,02")
+    store.put(key, BytesIO(altered), content_type="text/csv")
+    assert_error(
+        browser.post(route, headers=headers, json=arguments), 409, "DATASET_SOURCE_MISMATCH"
+    )
+    assert _staging_counts(owner, own) == (0, 0)
+    store.delete(key)
+    store.put(key, BytesIO(CSV_HEADER + data), content_type="text/csv")
+
+    with _late_staging_fault(owner, own):
+        rejected = browser.post(route, headers=headers, json=arguments)
+        assert_error(rejected, 503, "IMPORT_UNAVAILABLE")
+    assert _staging_counts(owner, own) == (0, 0)
+    with audit_fault(owner, own, action="dataset.import"):
+        rejected = browser.post(route, headers=headers, json=arguments)
+        assert_error(rejected, 503, "IMPORT_UNAVAILABLE")
+    assert _staging_counts(owner, own) == (0, 0)
+
+    response = browser.post(route, headers=headers, json=arguments)
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    result = response.json()
+    assert result == {
+        "import_id": str(UUID(result["import_id"])),
+        "dataset_id": original["dataset_id"],
+        **arguments,
+        "mapping_id": saved["mapping_id"],
+        "report_id": validation.json()["report_id"],
+        "row_count": 501,
+        "state": "staged",
+        "created_at": result["created_at"],
+    }
+    assert PRIVATE_VALUE not in response.text and "9007199254740993" not in response.text
+    retry = browser.post(route, headers=headers, json=arguments)
+    assert retry.json() == result
+    assert _staging_counts(owner, own) == (1, 501)
+    assert _staging_counts(owner, foreign) == (0, 0)
+
+    with tenant_transaction(owner, own.id) as connection:
+        records = connection.execute(
+            text(
+                "SELECT row_number, event_key, loan_key, amount, disbursement_at, currency, status "
+                "FROM app.staged_disbursements WHERE organization_id=:org AND import_id=:id "
+                "ORDER BY row_number"
+            ),
+            {"org": own.id, "id": UUID(result["import_id"])},
+        ).all()
+    assert [record.row_number for record in records] == list(range(2, 503))
+    assert records[0] == (
+        2,
+        f"{PRIVATE_VALUE}-0",
+        "L-001",
+        Decimal("9007199254740993.01"),
+        datetime(2026, 10, 1, 4, 15, tzinfo=UTC),
+        "KZT",
+        "posted",
+    )
+    event_ids = tuple(UUID(r.headers["x-request-id"]) for r in (response, retry))
+    (event,) = audit_for_requests(owner, own, event_ids)
+    assert event["action"] == "dataset.import" and str(event["resource_id"]) == result["import_id"]

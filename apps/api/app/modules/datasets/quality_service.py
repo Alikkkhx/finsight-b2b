@@ -62,6 +62,11 @@ def _response(ref, source, mapping, row):
     )
 
 
+def find_quality_report(context, source, ref, mapping) -> QualityReportResponse | None:
+    row = _find(context.connection, _key(context, source, ref, mapping.mapping_version))
+    return _response(ref, source, mapping, row) if row is not None else None
+
+
 def _require_active(context, source):
     status = context.connection.scalar(
         select(Branch.status).where(
@@ -94,10 +99,10 @@ def get_quality_report(
     try:
         with dataset_source_access(engine, token, codec, ref) as (context, source):
             mapping, _ = load_mapping_rules(context, source, ref, ordinal)
-            row = _find(context.connection, _key(context, source, ref, ordinal))
-            if row is None:
+            report = find_quality_report(context, source, ref, mapping)
+            if report is None:
                 raise DatasetSourceError(404, "NOT_FOUND", "Resource not found.")
-            return _response(ref, source, mapping, row)
+            return report
     except SQLAlchemyError, AuditWriteError, ValidationError:
         raise _unavailable() from None
 

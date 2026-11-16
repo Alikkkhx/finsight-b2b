@@ -33,7 +33,7 @@ def test_migration_head_and_no_schema_drift(engines):
     with engines["migrator"].connect() as connection:
         assert connection.scalars(
             text("SELECT version_num FROM migration.alembic_version")
-        ).all() == ["0014"]
+        ).all() == ["0015"]
         tables = connection.scalars(
             text("SELECT tablename FROM pg_tables WHERE schemaname='app'")
         ).all()
@@ -47,6 +47,7 @@ def test_migration_head_and_no_schema_drift(engines):
             "dataset_uploads",
             "dataset_versions",
             "datasets",
+            "import_runs",
             "job_attempts",
             "job_routes",
             "jobs",
@@ -55,6 +56,7 @@ def test_migration_head_and_no_schema_drift(engines):
             "quality_reports",
             "refresh_tokens",
             "roles",
+            "staged_disbursements",
             "user_branch_grants",
             "user_permissions",
             "user_roles",
@@ -93,6 +95,9 @@ def test_runtime_dml_and_decimal_roundtrip(engines, probe_table):
         "SET ROLE finsight_migrator",
         "SELECT * FROM migration.alembic_version",
         "SELECT * FROM app.job_routes",
+        "SELECT * FROM app.staged_disbursements",
+        "UPDATE app.import_runs SET row_count = 0 WHERE false",
+        "DELETE FROM app.staged_disbursements WHERE false",
         "UPDATE app.quality_reports SET error_count = 0 WHERE false",
         "DELETE FROM app.quality_reports WHERE false",
         "UPDATE app.job_routes SET wake_at = NULL WHERE false",

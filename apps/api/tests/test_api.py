@@ -225,6 +225,7 @@ def test_openapi_describes_only_implemented_contracts(settings):
         "/api/v1/branches",
         "/api/v1/datasets/uploads",
         "/api/v1/datasets/{dataset_id}/mapping",
+        "/api/v1/datasets/{dataset_id}/import",
         "/api/v1/datasets/{dataset_id}/quality",
         "/api/v1/datasets/{dataset_id}/validate",
         "/api/v1/datasets/{dataset_id}/preview",

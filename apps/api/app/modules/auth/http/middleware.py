@@ -53,7 +53,7 @@ ROUTES = {
 STAFF_ITEM = re.compile(r"/api/v1/users/[^/]+/(access|deactivate)")
 DATASET_PREVIEW = re.compile(r"/api/v1/datasets/[^/]+/preview")
 DATASET_MAPPING = re.compile(r"/api/v1/datasets/[^/]+/mapping")
-DATASET_QUALITY = re.compile(r"/api/v1/datasets/[^/]+/(quality|validate)")
+DATASET_QUALITY = re.compile(r"/api/v1/datasets/[^/]+/(quality|validate|import)")
 JOB_STATUS = re.compile(r"/api/v1/jobs/[^/]+")
 STAFF_WRITES = {
     ("PUT", "access"): RoutePolicy("me_ip", json_limit=65536),
@@ -71,9 +71,11 @@ def route_policy(method: str, path: str) -> RoutePolicy | None:
     if DATASET_MAPPING.fullmatch(path):
         return {"GET": MAPPING_READ, "PUT": MAPPING_WRITE}.get(method)
     if match := DATASET_QUALITY.fullmatch(path):
-        return {("GET", "quality"): MAPPING_READ, ("POST", "validate"): QUALITY_WRITE}.get(
-            (method, match[1])
-        )
+        return {
+            ("GET", "quality"): MAPPING_READ,
+            ("POST", "validate"): QUALITY_WRITE,
+            ("POST", "import"): QUALITY_WRITE,
+        }.get((method, match[1]))
     if method == "GET" and JOB_STATUS.fullmatch(path):
         return JOB_STATUS_READ
     match = STAFF_ITEM.fullmatch(path)

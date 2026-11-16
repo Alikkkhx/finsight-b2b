@@ -70,6 +70,8 @@ def remove_upload_fixture(owner, store, bank):
             "job_attempts",
             "outbox_events",
             "jobs",
+            "staged_disbursements",
+            "import_runs",
             "quality_reports",
             "dataset_mappings",
             "dataset_versions",
@@ -485,6 +487,7 @@ def audit_fault(owner, bank, *, action="dataset.upload"):
     assert action in {
         "dataset.upload",
         "dataset.validate",
+        "dataset.import",
         "dataset.preview",
         "dataset.map",
         "job.queue",

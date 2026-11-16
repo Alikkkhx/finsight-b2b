@@ -24,4 +24,6 @@ Revision 0004 добавляет пять roles/grants tables с composite ident
 
 Ревизия 0013 связывает квитанцию загрузки с заданием. Downgrade до 0012 отклоняется при наличии сохранённых ссылок. [ADR-0032](../../../../docs/decisions/0032-upload-parse-jobs.md).
 
-Текущий head 0014 добавляет `quality_reports` и аудит `dataset.validate`. Откат до 0013 блокируется при наличии отчётов или аудита. [ADR-0034](../../../../docs/decisions/0034-dataset-quality-reports.md).
+Ревизия 0014 добавляет `quality_reports` и аудит `dataset.validate`. Откат до 0013 блокируется при наличии отчётов или аудита. [ADR-0034](../../../../docs/decisions/0034-dataset-quality-reports.md).
+
+Текущий head 0015 добавляет `import_runs`, `staged_disbursements` и `dataset.import`. Downgrade до 0014 отклоняется при наличии импортов, строк или аудита. [ADR-0035](../../../../docs/decisions/0035-disbursement-staging.md).

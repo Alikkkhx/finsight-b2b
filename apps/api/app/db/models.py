@@ -13,6 +13,7 @@ from app.modules.auth.http.models import AuthRateBucket, AuthRoute
 from app.modules.auth.models import User
 from app.modules.auth.sessions.models import AuthSession, RefreshToken
 from app.modules.branches.models import Branch
+from app.modules.datasets.import_models import ImportRun, StagedDisbursement
 from app.modules.datasets.mapping_models import DatasetMapping
 from app.modules.datasets.models import Dataset, DatasetVersion
 from app.modules.datasets.quality_models import QualityReport
@@ -30,6 +31,7 @@ __all__ = [
     "DatasetMapping",
     "DatasetUpload",
     "DatasetVersion",
+    "ImportRun",
     "Job",
     "JobAttempt",
     "JobRoute",
@@ -38,6 +40,7 @@ __all__ = [
     "QualityReport",
     "Role",
     "RefreshToken",
+    "StagedDisbursement",
     "User",
     "UserBranchGrant",
     "UserPermission",
