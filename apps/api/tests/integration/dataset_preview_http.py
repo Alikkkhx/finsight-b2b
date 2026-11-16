@@ -8,6 +8,8 @@ from app.core.config import Settings
 from app.db.tenant import tenant_transaction
 from app.main import create_app
 from app.storage.adapter import ObjectKey
+from dataset_mapping_http import DIRECT_ORIGIN
+from dataset_mapping_http import direct_clients as direct_clients
 from dataset_upload_http import (
     TEST_TABLES,
     add_staff,
@@ -84,16 +86,17 @@ def revoke_preview_row_grant(admin, headers, bank, analyst_id):
     assert response.json()["authorization_version"] == "2"
 
 
-def test_preview_reads_the_requested_original_version_and_bounds_the_sample(live_upload):
-    owner, _, origin, bank, client = live_upload
+def test_preview_reads_the_requested_original_version_and_bounds_the_sample(
+    live_upload, direct_clients
+):
+    owner, _, _, bank, _ = live_upload
     own = bank()
-    admin = client()
-    headers = login(admin, origin, own)
+    admin, analyst = direct_clients(), direct_clients()
+    headers = login(admin, DIRECT_ORIGIN, own)
     analyst_email, analyst_id = add_staff(
         admin, headers, own, "bank_analyst", permissions=(ROW_PERMISSION,)
     )
-    analyst = client()
-    login(analyst, origin, own, email=analyst_email)
+    login(analyst, DIRECT_ORIGIN, own, email=analyst_email)
 
     semicolon = (
         '\ufeffapplication;note\r\n"A;001";"line one\nline ""two"""\r\n'
@@ -332,11 +335,13 @@ def test_preview_denies_unavailable_versions_and_audits_authenticated_denials(li
     assert not audit_for_requests(owner, foreign, denied_actors)
 
 
-def test_preview_rejects_malformed_tail_and_enforces_file_structure_limits(live_upload):
-    owner, _, origin, bank, client = live_upload
+def test_preview_rejects_malformed_tail_and_enforces_file_structure_limits(
+    live_upload, direct_clients
+):
+    owner, _, _, bank, _ = live_upload
     own = bank()
-    admin = client()
-    headers = login(admin, origin, own)
+    admin = direct_clients()
+    headers = login(admin, DIRECT_ORIGIN, own)
     wide_header = ",".join(f"column_{index}" for index in range(65)).encode()
     malformed = b"application,note\n" + b"A,ok\n" * 21 + b'B,"SYNTHETIC-UNTERMINATED'
     cases = (
