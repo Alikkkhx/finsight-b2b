@@ -63,11 +63,11 @@ readme = texts[ROOT / "README.md"]
 agents = texts[ROOT / "AGENTS.md"]
 requirements = texts[ROOT / "docs/requirements.md"]
 check(
-    re.findall(r'(?m)^<a id="section-(\d+)"></a>$', spec) == [str(i) for i in range(1, 24)],
-    "Spec anchors 1..23",
+    re.findall(r'(?m)^<a id="section-(\d+)"></a>$', spec) == [str(i) for i in range(1, 25)],
+    "Spec anchors 1..24",
 )
 check(
-    re.findall(r"(?m)^\*\*(\d+)\. ", spec) == [str(i) for i in range(1, 24)], "Spec sections 1..23"
+    re.findall(r"(?m)^\*\*(\d+)\. ", spec) == [str(i) for i in range(1, 25)], "Spec sections 1..24"
 )
 check("Technical Specification v1.2" in spec, "Spec version")
 check("ТЗ v1.2" in readme, "README specification version")
@@ -80,6 +80,9 @@ check("В репозитории пока опубликован только RE
 check("Сохранённый документ v1.1 ещё не содержит" not in readme, "Unmerged README note")
 ids = re.findall(r"(?m)^\| (FS-\d{3}) \|", requirements)
 check(ids == [f"FS-{i:03d}" for i in range(1, 31)], "Traceability IDs 001..030")
+pilot_ids = re.findall(r"(?m)^\| (BP-\d{3}) \|", requirements)
+check(pilot_ids == [f"BP-{i:03d}" for i in range(1, 10)], "Bank pilot IDs 001..009")
+check(all(f"**{item} —" in spec for item in pilot_ids), "Bank pilot requirements appear in spec")
 adr_files = sorted((ROOT / "docs/decisions").glob("[0-9]*.md"))
 adr_registry = texts[ROOT / "docs/decisions/README.md"]
 registered = sorted(re.findall(r"\]\((\d{4}-[^)]+\.md)\)", adr_registry))
