@@ -87,4 +87,6 @@ Pytest driver traceback может включать пароль в локаль
 
 Ревизия 0014 хранит отчёты качества с FORCE RLS и составным FK к точной редакции сопоставления. Откат защищает отчёты и историю аудита. [ADR-0034](decisions/0034-dataset-quality-reports.md).
 
-Текущий head 0015 добавляет квитанции и промежуточные строки с FORCE RLS и составными внешними ключами. Runtime сохраняет строки и читает квитанции. [ADR-0035](decisions/0035-disbursement-staging.md).
+Ревизия 0015 добавляет квитанции и промежуточные строки с FORCE RLS и составными внешними ключами. Runtime сохраняет строки и читает квитанции. [ADR-0035](decisions/0035-disbursement-staging.md).
+
+Текущий head 0016 добавляет чтение шести столбцов промежуточных выдач для сверки: `organization_id`, `branch_id`, `import_id`, `row_number`, `loan_key`, `application_key`. FORCE RLS действует при чтении. [ADR-0036](decisions/0036-disbursement-reconciliation.md).

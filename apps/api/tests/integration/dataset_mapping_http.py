@@ -810,3 +810,171 @@ def test_import_stages_all_rows_once_and_rolls_back_faults(live_upload, direct_c
     event_ids = tuple(UUID(r.headers["x-request-id"]) for r in (response, retry))
     (event,) = audit_for_requests(owner, own, event_ids)
     assert event["action"] == "dataset.import" and str(event["resource_id"]) == result["import_id"]
+
+
+def _staged_original(browser, headers, bank, payload=MAPPING_CSV):
+    original = upload_source(browser, headers, bank, payload=payload)
+    mapping = mapping_request(original)
+    assert_mapping(save_mapping(browser, headers, original, mapping), original, 1, mapping)
+    args = _quality_arguments(original, 1)
+    validation = browser.post(_quality_path(original, "validate"), headers=headers, json=args)
+    assert validation.status_code == 200 and validation.json()["state"] == "validated"
+    staging = browser.post(_quality_path(original, "import"), headers=headers, json=args)
+    assert staging.status_code == 200
+    return original, staging.json()["import_id"]
+
+
+def _reference_file(browser, headers, bank, kind, payload, *, branch=None):
+    uploaded = upload_source(browser, headers, bank, kind=kind, payload=payload, branch=branch)
+    return {"dataset_version_id": uploaded["dataset_version_id"], "delimiter": "comma"}
+
+
+def test_reconciliation_matches_and_checks_scope_and_integrity(live_upload, direct_clients):
+    owner, store, origin, bank, edge_client = live_upload
+    own, foreign = bank(), bank()
+    browser, other = direct_clients(), direct_clients()
+    headers = login(browser, DIRECT_ORIGIN, own)
+    other_headers = login(other, DIRECT_ORIGIN, foreign)
+    original, import_id = _staged_original(browser, headers, own)
+    application_csv = b"application_key\nA-001\nA-002\n"
+    loan_csv = b"loan_key,application_key\nL-001,A-001\n"
+    applications = _reference_file(browser, headers, own, "applications", application_csv)
+    loans = _reference_file(browser, headers, own, "loans", loan_csv)
+    command = {
+        "dataset_version_id": original["dataset_version_id"],
+        "import_id": import_id,
+        "applications": applications,
+        "loans": loans,
+    }
+    path = _quality_path(original, "reconcile")
+
+    assert_error(
+        edge_client().post(path, json=command, headers={"Origin": origin}), 401, "UNAUTHENTICATED"
+    )
+    assert_error(browser.post(path, json=command), 403, "FORBIDDEN")
+    assert_error(other.post(path, headers=other_headers, json=command), 404, "NOT_FOUND")
+
+    response = browser.post(path, headers=headers, json=command)
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    assert response.json() == {
+        "dataset_id": original["dataset_id"],
+        **command,
+        "mapping_version": 1,
+        "state": "matched",
+        "disbursement_count": 1,
+        "error_count": 0,
+        "errors": [],
+    }
+    assert browser.post(path, headers=headers, json=command).json() == response.json()
+    assert all(value not in response.text for value in (PRIVATE_VALUE, "A-001", "L-001"))
+    assert _staging_counts(owner, own) == (1, 1)
+
+    alternate_branch = uuid4()
+    with tenant_transaction(owner, own.id) as connection:
+        connection.execute(
+            text(
+                "INSERT INTO app.branches(id,organization_id,branch_code,name,status) "
+                "VALUES(:id,:org,'18','Synthetic reconciliation branch','active')"
+            ),
+            {"id": alternate_branch, "org": own.id},
+        )
+    inaccessible = [
+        _reference_file(other, other_headers, foreign, "applications", application_csv),
+        _reference_file(
+            browser, headers, own, "applications", application_csv, branch=alternate_branch
+        ),
+    ]
+    for reference in inaccessible:
+        denied = browser.post(path, headers=headers, json=command | {"applications": reference})
+        assert_error(denied, 404, "NOT_FOUND")
+        assert denied.json()["details"] == []
+
+    engine = browser.app.state.auth_resources.engine
+    statement = text("SELECT row_number FROM app.staged_disbursements WHERE import_id=:id")
+    parameters = {"id": UUID(import_id)}
+    with engine.connect() as connection:
+        assert connection.scalar(statement, parameters) is None
+    with tenant_transaction(engine, foreign.id) as connection:
+        assert connection.scalar(statement, parameters) is None
+    with tenant_transaction(engine, own.id) as connection:
+        assert connection.scalar(statement, parameters) == 2
+
+    stored = next(
+        item
+        for item in rows(owner, own, "dataset_versions")
+        if str(item["id"]) == loans["dataset_version_id"]
+    )
+    key = ObjectKey(stored["storage_key"])
+    store.delete(key)
+    store.put(key, BytesIO(loan_csv.replace(b"A-001", b"A-002")), content_type="text/csv")
+    mismatch = browser.post(path, headers=headers, json=command)
+    assert_error(mismatch, 409, "DATASET_SOURCE_MISMATCH")
+    assert mismatch.json()["details"] == ["source:loans"]
+
+
+def test_reconciliation_counts_all_findings_without_exposing_values(live_upload, direct_clients):
+    _, _, _, bank, _ = live_upload
+    own = bank()
+    browser = direct_clients()
+    headers = login(browser, DIRECT_ORIGIN, own)
+    data = b"".join(
+        CSV_BODY.replace(PRIVATE_VALUE.encode(), f"{PRIVATE_VALUE}-{index}".encode())
+        for index in range(1002)
+    )
+    original, import_id = _staged_original(browser, headers, own, CSV_HEADER + data)
+    applications = _reference_file(
+        browser, headers, own, "applications", b"application_key\nA-002\n"
+    )
+    path = _quality_path(original, "reconcile")
+    for loan_csv, code, field in (
+        (
+            b"loan_key,application_key\nL-001,A-002\nL-002,A-003\n",
+            "LOAN_APPLICATION_MISMATCH",
+            "application_key",
+        ),
+        (b"loan_key,application_key\nL-002,A-003\n", "LOAN_NOT_FOUND", "loan_key"),
+    ):
+        loans = _reference_file(browser, headers, own, "loans", loan_csv)
+        command = {
+            "dataset_version_id": original["dataset_version_id"],
+            "import_id": import_id,
+            "applications": applications,
+            "loans": loans,
+        }
+        result = browser.post(path, headers=headers, json=command)
+        assert result.status_code == 200
+        report = result.json()
+        assert (report["state"], report["disbursement_count"], report["error_count"]) == (
+            "rejected",
+            1002,
+            2005,
+        )
+        assert len(report["errors"]) == 1000
+        assert report["errors"][:3] == [
+            {
+                "source": "loans",
+                "row": 3 if code == "LOAN_APPLICATION_MISMATCH" else 2,
+                "field": "application_key",
+                "code": "APPLICATION_NOT_FOUND",
+            },
+            {
+                "source": "disbursements",
+                "row": 2,
+                "field": "application_key",
+                "code": "APPLICATION_NOT_FOUND",
+            },
+            {"source": "disbursements", "row": 2, "field": field, "code": code},
+        ]
+        assert all(value not in result.text for value in (PRIVATE_VALUE, "A-001", "L-001", "A-003"))
+
+    duplicate = _reference_file(
+        browser, headers, own, "applications", b"application_key\nA-002\nA-002\n"
+    )
+    rejected = browser.post(path, headers=headers, json=command | {"applications": duplicate})
+    assert_error(rejected, 422, "DUPLICATE_REFERENCE_KEY")
+    assert rejected.json()["details"] == ["source:applications", "row:3"]
+    assert "A-002" not in rejected.text
+    wrong_kind = browser.post(path, headers=headers, json=command | {"loans": applications})
+    assert_error(wrong_kind, 422, "REFERENCE_SCHEMA_MISMATCH")
+    assert wrong_kind.json()["details"] == ["source:loans"]

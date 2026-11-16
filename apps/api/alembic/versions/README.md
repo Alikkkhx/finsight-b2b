@@ -26,4 +26,6 @@ Revision 0004 добавляет пять roles/grants tables с composite ident
 
 Ревизия 0014 добавляет `quality_reports` и аудит `dataset.validate`. Откат до 0013 блокируется при наличии отчётов или аудита. [ADR-0034](../../../../docs/decisions/0034-dataset-quality-reports.md).
 
-Текущий head 0015 добавляет `import_runs`, `staged_disbursements` и `dataset.import`. Downgrade до 0014 отклоняется при наличии импортов, строк или аудита. [ADR-0035](../../../../docs/decisions/0035-disbursement-staging.md).
+Ревизия 0015 добавляет `import_runs`, `staged_disbursements` и `dataset.import`. Downgrade до 0014 отклоняется при наличии импортов, строк или аудита. [ADR-0035](../../../../docs/decisions/0035-disbursement-staging.md).
+
+Текущий head 0016 выдаёт доступ на чтение шести столбцов `staged_disbursements` для сверки. Откат отзывает эти права, сохраняя строки. [ADR-0036](../../../../docs/decisions/0036-disbursement-reconciliation.md).

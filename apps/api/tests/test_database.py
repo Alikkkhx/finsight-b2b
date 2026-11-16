@@ -33,7 +33,7 @@ def test_migration_head_and_no_schema_drift(engines):
     with engines["migrator"].connect() as connection:
         assert connection.scalars(
             text("SELECT version_num FROM migration.alembic_version")
-        ).all() == ["0015"]
+        ).all() == ["0016"]
         tables = connection.scalars(
             text("SELECT tablename FROM pg_tables WHERE schemaname='app'")
         ).all()
@@ -96,6 +96,8 @@ def test_runtime_dml_and_decimal_roundtrip(engines, probe_table):
         "SELECT * FROM migration.alembic_version",
         "SELECT * FROM app.job_routes",
         "SELECT * FROM app.staged_disbursements",
+        "SELECT amount FROM app.staged_disbursements",
+        "SELECT event_key FROM app.staged_disbursements",
         "UPDATE app.import_runs SET row_count = 0 WHERE false",
         "DELETE FROM app.staged_disbursements WHERE false",
         "UPDATE app.quality_reports SET error_count = 0 WHERE false",

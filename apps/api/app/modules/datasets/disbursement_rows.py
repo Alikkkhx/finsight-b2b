@@ -37,6 +37,10 @@ class DisbursementValueError(DatasetSourceError):
         self.field_name = field_name
 
 
+def valid_disbursement_key(value: str) -> bool:
+    return bool(value.strip()) and not _KEY_BREAKS.search(value)
+
+
 def _amount(value: str, separator: str) -> Decimal:
     parts = value.split(separator, maxsplit=1)
     whole = parts[0].lstrip("0") or "0"
@@ -91,7 +95,7 @@ def convert_disbursement_cell(
         elif name == "status":
             if value == "posted":
                 return value
-        elif not _KEY_BREAKS.search(value):
+        elif valid_disbursement_key(value):
             return value
     except ValueError, OverflowError:
         pass
