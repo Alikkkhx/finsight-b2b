@@ -3,6 +3,7 @@
 import re
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack, contextmanager
+from dataclasses import replace
 from datetime import UTC, datetime
 from decimal import Decimal
 from io import BytesIO
@@ -33,6 +34,7 @@ from dataset_upload_http import live_upload as live_upload
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
 
 DIRECT_ORIGIN = "https://mapping-test.example"
 SOURCE_COLUMNS = (
@@ -978,3 +980,183 @@ def test_reconciliation_counts_all_findings_without_exposing_values(live_upload,
     wrong_kind = browser.post(path, headers=headers, json=command | {"loans": applications})
     assert_error(wrong_kind, 422, "REFERENCE_SCHEMA_MISMATCH")
     assert wrong_kind.json()["details"] == ["source:loans"]
+
+
+def test_release_draft_keeps_exact_inputs_and_applies_scope(live_upload, direct_clients):
+    owner, _, origin, bank, edge_client = live_upload
+    own, foreign = bank(), bank()
+    admin, other, analyst, viewer = (direct_clients() for _ in range(4))
+    headers = login(admin, DIRECT_ORIGIN, own)
+    other_headers = login(other, DIRECT_ORIGIN, foreign)
+    analyst_email, _ = add_staff(admin, headers, own, "bank_analyst")
+    viewer_email, _ = add_staff(admin, headers, own, "viewer")
+    analyst_headers = login(analyst, DIRECT_ORIGIN, own, email=analyst_email)
+    login(viewer, DIRECT_ORIGIN, own, email=viewer_email)
+
+    alternate = uuid4()
+    with tenant_transaction(owner, own.id) as connection:
+        connection.execute(
+            text(
+                "INSERT INTO app.branches(id,organization_id,branch_code,name,status) "
+                "VALUES(:id,:org,'18','Synthetic release branch','active')"
+            ),
+            {"id": alternate, "org": own.id},
+        )
+    outside = direct_clients()
+    scoped_email, _ = add_staff(
+        admin,
+        headers,
+        replace(own, branch=alternate),
+        "bank_analyst",
+        email="outside-release-branch@example.com",
+    )
+    login(outside, DIRECT_ORIGIN, own, email=scoped_email)
+    original, import_id = _staged_original(admin, headers, own)
+    application_csv = b"application_key\nA-001\n"
+    application = upload_source(admin, headers, own, kind="applications", payload=application_csv)
+    app_source = {"dataset_version_id": application["dataset_version_id"], "delimiter": "comma"}
+    loan_source = _reference_file(
+        admin, headers, own, "loans", b"loan_key,application_key\nL-001,A-001\n"
+    )
+    body = {
+        "branch_id": str(own.branch),
+        "coverage_start": "2026-10-01",
+        "as_of": "2026-10-31",
+        "disbursement_import_id": import_id,
+        "applications": app_source,
+        "loans": loan_source,
+    }
+    path = "/api/v1/data-releases"
+    edge = edge_client()
+    assert_error(
+        edge.post(path, json=body, headers={"Origin": origin, "Idempotency-Key": str(uuid4())}),
+        401,
+        "UNAUTHENTICATED",
+    )
+    assert_error(
+        admin.post(path, json=body, headers={"Idempotency-Key": str(uuid4())}), 403, "FORBIDDEN"
+    )
+    assert_error(admin.post(path, json=body, headers=headers), 422, "VALIDATION_ERROR")
+    assert_error(
+        analyst.post(
+            path,
+            json=body | {"branch_id": str(alternate)},
+            headers=analyst_headers | {"Idempotency-Key": str(uuid4())},
+        ),
+        404,
+        "NOT_FOUND",
+    )
+
+    def create(payload, key=None):
+        return admin.post(
+            path, headers=headers | {"Idempotency-Key": key or str(uuid4())}, json=payload
+        )
+
+    for invalid in (body | {"as_of": 0}, body | {"as_of": "2026-09-30"}):
+        assert_error(create(invalid), 422, "VALIDATION_ERROR")
+    assert_error(create(body | {"disbursement_import_id": str(uuid4())}), 404, "NOT_FOUND")
+    assert_error(create(body | {"loans": app_source}), 422, "RELEASE_INPUT_SCHEMA_MISMATCH")
+    foreign_source = _reference_file(other, other_headers, foreign, "applications", application_csv)
+    alternate_source = _reference_file(
+        admin, headers, own, "applications", application_csv, branch=alternate
+    )
+    for inaccessible in (foreign_source, alternate_source):
+        assert_error(create(body | {"applications": inaccessible}), 404, "NOT_FOUND")
+
+    retry_key = str(uuid4())
+    with audit_fault(owner, own, action="release.create"):
+        assert_error(create(body, retry_key), 503, "RELEASE_UNAVAILABLE")
+    barrier = Barrier(2)
+
+    def simultaneous_create(_):
+        barrier.wait(timeout=10)
+        return create(body, retry_key)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first, second = pool.map(simultaneous_create, range(2))
+    assert (first.status_code, second.status_code) == (201, 201)
+    draft = first.json()
+    assert second.json() == draft
+    branch_receipt = path + "/" + draft["release_id"]
+    assert first.headers["cache-control"] == second.headers["cache-control"] == "no-store"
+    assert first.headers["location"] == second.headers["location"] == branch_receipt
+    assert draft == {
+        "release_id": str(UUID(draft["release_id"])),
+        "state": "draft",
+        "branch_id": body["branch_id"],
+        "coverage_start": body["coverage_start"],
+        "as_of": body["as_of"],
+        "disbursements": {
+            "import_id": import_id,
+            "dataset_version_id": original["dataset_version_id"],
+            "mapping_version": 1,
+        },
+        "applications": app_source,
+        "loans": loan_source,
+        "created_by": str(UUID(draft["created_by"])),
+        "created_at": draft["created_at"],
+    }
+    (event,) = audit_for_requests(
+        owner, own, tuple(UUID(r.headers["x-request-id"]) for r in (first, second))
+    )
+    assert event["action"] == "release.create"
+    assert event["actor_id"] == UUID(draft["created_by"])
+    assert event["resource_id"] == UUID(draft["release_id"])
+    assert event["metadata"] == {"changed_fields": []}
+    assert_error(create(body | {"as_of": "2026-11-01"}, retry_key), 409, "IDEMPOTENCY_CONFLICT")
+
+    updated_csv = b"application_key\nA-002\n"
+    latest = successful_upload(
+        upload(
+            admin,
+            headers,
+            branch=own.branch,
+            key=str(uuid4()),
+            payload=updated_csv,
+            kind="applications",
+            dataset_id=application["dataset_id"],
+        ),
+        updated_csv,
+        2,
+    )
+    assert latest["dataset_version_id"] != app_source["dataset_version_id"]
+    assert analyst.get(branch_receipt).json() == draft
+    assert create(body, retry_key).json() == draft
+    for secret in (retry_key, PRIVATE_VALUE, "A-001", "L-001"):
+        assert secret not in first.text
+    assert_error(other.get(branch_receipt), 404, "NOT_FOUND")
+    assert_error(outside.get(branch_receipt), 404, "NOT_FOUND")
+    assert_error(viewer.get(branch_receipt), 403, "FORBIDDEN")
+    assert_error(edge.get(branch_receipt), 401, "UNAUTHENTICATED")
+    assert edge.post(branch_receipt).status_code == 404
+    assert edge.get(path).status_code == 404
+
+    engine = admin.app.state.auth_resources.engine
+    statement = text("SELECT id FROM app.data_releases WHERE id=:id")
+    params = {"id": UUID(draft["release_id"])}
+    with engine.connect() as connection:
+        assert connection.scalar(statement, params) is None
+    with tenant_transaction(engine, foreign.id) as connection:
+        assert connection.scalar(statement, params) is None
+    with tenant_transaction(engine, own.id) as connection:
+        assert connection.scalar(statement, params) == params["id"]
+        assert connection.scalar(text("SELECT count(*) FROM app.data_releases")) == 1
+
+    foreign_key_check = text("""
+        INSERT INTO app.data_releases (
+            organization_id, branch_id, created_by, disbursement_import_id,
+            applications_version_id, applications_delimiter, loans_version_id, loans_delimiter,
+            coverage_start, as_of, idempotency_key_hash, request_hash
+        )
+        SELECT organization_id, branch_id, created_by, disbursement_import_id,
+               :application, applications_delimiter, loans_version_id, loans_delimiter,
+               coverage_start, as_of, repeat('a', 64), request_hash
+        FROM app.data_releases WHERE id=:id
+    """)
+    with tenant_transaction(engine, own.id) as connection:
+        with pytest.raises(DBAPIError) as error, connection.begin_nested():
+            connection.execute(
+                foreign_key_check,
+                params | {"application": UUID(alternate_source["dataset_version_id"])},
+            )
+        assert error.value.orig.sqlstate == "23503"

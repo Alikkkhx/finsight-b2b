@@ -28,4 +28,6 @@ Revision 0004 добавляет пять roles/grants tables с composite ident
 
 Ревизия 0015 добавляет `import_runs`, `staged_disbursements` и `dataset.import`. Downgrade до 0014 отклоняется при наличии импортов, строк или аудита. [ADR-0035](../../../../docs/decisions/0035-disbursement-staging.md).
 
-Текущий head 0016 выдаёт доступ на чтение шести столбцов `staged_disbursements` для сверки. Откат отзывает эти права, сохраняя строки. [ADR-0036](../../../../docs/decisions/0036-disbursement-reconciliation.md).
+Ревизия 0016 выдаёт доступ на чтение шести столбцов `staged_disbursements` для сверки. Откат отзывает эти права, сохраняя строки. [ADR-0036](../../../../docs/decisions/0036-disbursement-reconciliation.md).
+
+Текущий head 0017 добавляет `data_releases` и `release.create`. Откат до 0016 разрешён на пустой таблице при отсутствии событий создания. [ADR-0037](../../../../docs/decisions/0037-data-release-drafts.md).

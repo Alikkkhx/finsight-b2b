@@ -34,6 +34,7 @@ from app.modules.datasets.mapping_router import router as dataset_mapping_router
 from app.modules.datasets.preview_router import router as dataset_preview_router
 from app.modules.datasets.quality_router import router as dataset_quality_router
 from app.modules.datasets.reconciliation_router import router as dataset_reconciliation_router
+from app.modules.datasets.release_router import router as data_release_router
 from app.modules.datasets.upload_router import router as dataset_upload_router
 from app.modules.jobs.router import router as jobs_router
 
@@ -96,6 +97,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(dataset_quality_router)
     app.include_router(dataset_import_router)
     app.include_router(dataset_reconciliation_router)
+    app.include_router(data_release_router)
     app.include_router(jobs_router)
     app.add_exception_handler(SessionDenied, auth_denied)
     app.add_exception_handler(SessionError, auth_unavailable)

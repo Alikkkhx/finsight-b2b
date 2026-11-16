@@ -246,6 +246,8 @@ Mapping сохраняет source column, canonical field, явный форма
 
 Шаг 2.11 проверяет связи между промежуточными выдачами и конкретными версиями CSV заявок и договоров одного филиала. Отчёт содержит число нарушений, номера записей, поля и коды. [Контракт сверки](api/dataset-reconciliation.md).
 
+Шаг 2.12 сохраняет черновик выпуска с точным импортом выдач, версиями заявок и договоров и заявленными датами покрытия. Доступ привязан к филиалу, запись и аудит атомарны. Оценка полноты покрытия и публикация выполняются отдельными шагами. [Контракт черновика](api/data-release-drafts.md).
+
 Release обновляет полный набор одного вида данных филиала за заявленную coverage history; неизменённые kinds наследуются из parent manifest. Для первого release обязательны все входные kinds выбранных KPI. Для следующего новые файлы заменяют соответствующие kinds целиком, а не прибавляются к старым фактам. Значение `coverage_start/as_of` и полнота истории проверяются по manifest; из одного максимального timestamp полнота не выводится.
 
 Перед publish проверяются ссылки между видами, отсутствие дубликатов/потери обязательного покрытия и согласованность scope. `parent_release_id` сравнивается с текущим активным указателем; конкурентное изменение возвращает 409. Переключение активного указателя и audit происходят транзакционно. Ошибка оставляет прежний release активным. Старые runs продолжают ссылаться на старый manifest.
@@ -412,7 +414,7 @@ Customer tools: get_customer_risk_summary, analyze_delinquency_transitions, comp
 | Auth | POST /auth/login, /auth/refresh, /auth/logout; GET /auth/me; POST /auth/activate. |
 | Admin | Шаг 1.9 реализует GET/POST /users, PUT /users/{id}/access и POST /users/{id}/deactivate. Одна замена назначения меняет роли, филиалы и дополнительные разрешения с проверкой версии. Экран 1.10 использует GET /branches для выбора филиала из справочника своей организации. Дальнейшие операции справочников включают GET /organizations/current, POST /branches, PATCH /branches/{id}, GET/POST /products и /channels. [API сотрудников](api/staff.md). |
 | Uploads | POST /datasets/uploads; GET /datasets и /datasets/{id}; GET /datasets/{id}/preview; PUT /datasets/{id}/mapping; POST /datasets/{id}/validate; POST /datasets/{id}/import; GET /datasets/{id}/status и /quality. Повторная версия файла создаёт новый version_id. |
-| Releases | POST /data-releases; PUT /data-releases/{id}/inputs; POST /data-releases/{id}/validate; POST /data-releases/{id}/publish; GET /data-releases/{id}. Inputs редактируются только до validation и публикации. |
+| Releases | В 2.12 реализованы POST /data-releases и GET /data-releases/{id}. В следующих шагах предусмотрены PUT /data-releases/{id}/inputs и POST /data-releases/{id}/validate, /publish. Когда редактирование будет доступно, оно ограничено состоянием draft. |
 | Plans | GET /kpis/definitions; GET/POST /kpi-targets; POST /kpi-targets/{id}/approve. Изменение утверждённого плана — новая версия. |
 | Analytics | GET /kpis/summary, /kpis/timeseries, /kpis/breakdown; GET /credit-risk/summary, /credit-risk/trends; GET /calculations/{id}. |
 | Customer analytics | GET /credit-risk/customer-summary; GET /credit-risk/customer-transitions; GET /credit-risk/cohorts. |

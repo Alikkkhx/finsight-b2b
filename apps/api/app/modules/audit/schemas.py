@@ -11,6 +11,7 @@ _SCOPED_RESOURCES = {
     "dataset.map": "dataset_mapping",
     "dataset.validate": "quality_report",
     "dataset.import": "import_run",
+    "release.create": "data_release",
     "job.queue": "job",
 }
 
@@ -59,6 +60,7 @@ class AuditEvent(AuditPayload):
         "dataset.map",
         "dataset.validate",
         "dataset.import",
+        "release.create",
         "job.queue",
     ]
     resource_type: Literal[
@@ -71,6 +73,7 @@ class AuditEvent(AuditPayload):
         "job",
         "quality_report",
         "import_run",
+        "data_release",
     ]
     resource_id: UUID
     outcome: Literal["succeeded", "denied"]

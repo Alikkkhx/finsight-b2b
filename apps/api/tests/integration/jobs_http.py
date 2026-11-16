@@ -301,6 +301,8 @@ def test_job_status_is_private_scoped_and_returns_ordered_attempts(
     login(viewer, DIRECT_ORIGIN, own, email=viewer_email)
     login(other_admin, DIRECT_ORIGIN, foreign)
     original = upload_original(analyst, analyst_headers, own)
+    # The automatic upload job shares the organization lock used by access changes.
+    assert wait_for_terminal(owner, own, UUID(original["job_id"]))["state"] == "succeeded"
     command = parse_request(original)
     enqueue_with_lost_publication(runtime, analyst, command)
     (queued,) = job_rows(owner, own, "jobs", command.job_id)

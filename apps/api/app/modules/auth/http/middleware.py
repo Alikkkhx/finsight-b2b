@@ -45,6 +45,7 @@ ROUTES = {
     ("POST", "/api/v1/auth/logout"): RoutePolicy("logout_ip"),
     ("GET", "/api/v1/users"): DIRECTORY_READ,
     ("GET", "/api/v1/branches"): DIRECTORY_READ,
+    ("POST", "/api/v1/data-releases"): RoutePolicy("me_ip", json_limit=4096),
     ("POST", "/api/v1/users"): RoutePolicy("me_ip", json_limit=65536),
     ("POST", "/api/v1/datasets/uploads"): RoutePolicy(
         "me_ip", query_keys=UPLOAD_QUERY, csv_body=True
@@ -54,6 +55,7 @@ STAFF_ITEM = re.compile(r"/api/v1/users/[^/]+/(access|deactivate)")
 DATASET_PREVIEW = re.compile(r"/api/v1/datasets/[^/]+/preview")
 DATASET_MAPPING = re.compile(r"/api/v1/datasets/[^/]+/mapping")
 DATASET_QUALITY = re.compile(r"/api/v1/datasets/[^/]+/(quality|validate|import|reconcile)")
+DATA_RELEASE = re.compile(r"/api/v1/data-releases/[^/]+")
 JOB_STATUS = re.compile(r"/api/v1/jobs/[^/]+")
 STAFF_WRITES = {
     ("PUT", "access"): RoutePolicy("me_ip", json_limit=65536),
@@ -77,7 +79,7 @@ def route_policy(method: str, path: str) -> RoutePolicy | None:
             ("POST", "import"): QUALITY_WRITE,
             ("POST", "reconcile"): QUALITY_WRITE,
         }.get((method, match[1]))
-    if method == "GET" and JOB_STATUS.fullmatch(path):
+    if method == "GET" and (JOB_STATUS.fullmatch(path) or DATA_RELEASE.fullmatch(path)):
         return JOB_STATUS_READ
     match = STAFF_ITEM.fullmatch(path)
     return STAFF_WRITES.get((method, match[1])) if match is not None else None
