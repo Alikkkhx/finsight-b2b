@@ -3,6 +3,8 @@
 import re
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
+from datetime import UTC, datetime
+from decimal import Decimal
 from io import BytesIO
 from ipaddress import IPv6Address
 from threading import Barrier
@@ -12,6 +14,9 @@ import pytest
 from app.core.config import Settings
 from app.db.tenant import tenant_transaction
 from app.main import create_app
+from app.modules.datasets.dataset_source import DatasetSourceError, DatasetSourceRef
+from app.modules.datasets.disbursement_rows import DisbursementValueError
+from app.modules.datasets.mapping_apply import apply_disbursement_mapping
 from app.storage.adapter import ObjectKey
 from dataset_upload_http import (
     add_staff,
@@ -26,6 +31,7 @@ from dataset_upload_http import (
 )
 from dataset_upload_http import live_upload as live_upload
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 from sqlalchemy import text
 
 DIRECT_ORIGIN = "https://mapping-test.example"
@@ -448,3 +454,100 @@ def test_mapping_enforces_exact_scope_and_csrf_without_requiring_row_access(
             "metadata": {"changed_fields": [], "reason_code": "NOT_AUTHORIZED"},
         }
     assert not audit_for_requests(owner, foreign, denials)
+
+
+@pytest.mark.parametrize(
+    ("bad_value", "code"),
+    [("123,456", "INVALID_VALUE"), ("", "REQUIRED_VALUE")],
+)
+def test_apply_reports_late_cell_errors(live_upload, direct_clients, bad_value, code):
+    _, store, _, bank, _ = live_upload
+    own = bank()
+    browser = direct_clients()
+    headers = login(browser, DIRECT_ORIGIN, own)
+    bad_row = CSV_BODY.replace(b"2500,00", bad_value.encode())
+    original = upload_source(browser, headers, own, payload=CSV_HEADER + CSV_BODY * 23 + bad_row)
+    request = mapping_request(original)
+    assert_mapping(save_mapping(browser, headers, original, request), original, 1, request)
+
+    with pytest.raises(DisbursementValueError) as failure:
+        apply_saved_mapping(browser, store, original, 1)
+    assert (failure.value.code, failure.value.row, failure.value.field_name) == (code, 25, "amount")
+    assert PRIVATE_VALUE not in str(failure.value)
+    if bad_value:
+        assert bad_value not in str(failure.value)
+
+
+def apply_saved_mapping(browser, store, original, revision):
+    resources = browser.app.state.auth_resources
+    return apply_disbursement_mapping(
+        resources.engine,
+        SecretStr(browser.cookies["__Host-finsight-access"]),
+        resources.codec,
+        store,
+        DatasetSourceRef(
+            UUID(original["dataset_id"]), UUID(original["dataset_version_id"]), uuid4()
+        ),
+        revision,
+        browser.app.state.dataset_file_slots,
+        max_rows=100_000,
+        max_columns=64,
+    )
+
+
+def test_apply_uses_the_exact_saved_revision_and_version(live_upload, direct_clients):
+    owner, store, _, bank, _ = live_upload
+    own, foreign = bank(), bank()
+    browser, other = direct_clients(), direct_clients()
+    headers = login(browser, DIRECT_ORIGIN, own)
+    login(other, DIRECT_ORIGIN, foreign)
+    body = CSV_BODY.replace(PRIVATE_VALUE.encode(), f" {PRIVATE_VALUE} ".encode())
+    body = body.replace(b"2500,00", b"9007199254740993,01")
+    payload = CSV_HEADER + body
+    original = upload_source(browser, headers, own, payload=payload)
+    request = mapping_request(original)
+    first = assert_mapping(save_mapping(browser, headers, original, request), original, 1, request)
+    second_request = with_column(mapping_request(original, 1), "event_key", trim=True)
+    second = assert_mapping(
+        save_mapping(browser, headers, original, second_request), original, 2, second_request
+    )
+    versions = rows(owner, own, "dataset_versions")
+
+    initial = apply_saved_mapping(browser, store, original, 1)
+    changed = apply_saved_mapping(browser, store, original, 2)
+    assert initial == apply_saved_mapping(browser, store, original, 1)
+    assert initial.dataset_version_id == UUID(original["dataset_version_id"])
+    assert initial.source_checksum == original["checksum"]
+    assert (initial.mapping_id, initial.mapping_checksum) == (
+        UUID(first["mapping_id"]),
+        first["checksum"],
+    )
+    assert (changed.mapping_id, changed.mapping_checksum) == (
+        UUID(second["mapping_id"]),
+        second["checksum"],
+    )
+    (untrimmed,) = initial.rows
+    (trimmed,) = changed.rows
+    assert (untrimmed.event_key, trimmed.event_key) == (f" {PRIVATE_VALUE} ", PRIVATE_VALUE)
+    assert trimmed.amount == Decimal("9007199254740993.01")
+    assert trimmed.disbursement_at == datetime(2026, 10, 1, 4, 15, tzinfo=UTC)
+    assert (trimmed.loan_key, trimmed.application_key, trimmed.currency, trimmed.status) == (
+        "L-001",
+        "A-001",
+        "KZT",
+        "posted",
+    )
+    for client, revision in [(browser, 3), (other, 1)]:
+        with pytest.raises(DatasetSourceError, match="Resource not found") as failure:
+            apply_saved_mapping(client, store, original, revision)
+        assert failure.value.status == 404
+    assert rows(owner, own, "dataset_versions") == versions
+
+    (version,) = versions
+    key = ObjectKey(version["storage_key"])
+    store.delete(key)
+    changed_payload = payload.replace(b"9007199254740993,01", b"9007199254740993,02")
+    store.put(key, BytesIO(changed_payload), content_type="text/csv")
+    with pytest.raises(DatasetSourceError) as failure:
+        apply_saved_mapping(browser, store, original, 1)
+    assert (failure.value.status, failure.value.code) == (409, "DATASET_SOURCE_MISMATCH")

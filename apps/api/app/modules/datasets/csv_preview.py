@@ -3,6 +3,7 @@
 import csv
 import re
 from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from io import TextIOWrapper
 from time import monotonic
@@ -119,6 +120,42 @@ def _header(columns: list[str] | None, max_columns: int) -> tuple[str, ...]:
     return tuple(columns)
 
 
+@contextmanager
+def csv_records(
+    source: BinaryIO,
+    delimiter: str,
+    *,
+    max_rows: int,
+    max_columns: int,
+    deadline: float | None,
+) -> Iterator[tuple[tuple[str, ...], Iterator[list[str]]]]:
+    """Stream all bounded logical records while the binary source remains open."""
+    if delimiter not in CSV_DELIMITERS:
+        raise CsvPreviewError("INVALID_CSV", 1)
+    if not 0 <= max_rows <= MAX_ROWS or not 1 <= max_columns <= MAX_COLUMNS:
+        raise ValueError("CSV limits must stay within the supported bounds")
+
+    stream = TextIOWrapper(source, encoding="utf-8-sig", errors="surrogateescape", newline="")
+    try:
+        lines = _RecordLines(stream, delimiter, deadline)
+        reader = csv.reader(lines, delimiter=delimiter, strict=True)
+        columns = _header(lines.read_record(reader, 1), max_columns)
+
+        def records() -> Iterator[list[str]]:
+            row = 2
+            while (values := lines.read_record(reader, row)) is not None:
+                if row - 1 > max_rows or len(values) > max_columns:
+                    raise CsvPreviewError("CSV_LIMIT_EXCEEDED", row)
+                if len(values) != len(columns):
+                    raise CsvPreviewError("INVALID_CSV", row)
+                yield values
+                row += 1
+
+        yield columns, records()
+    finally:
+        stream.detach()
+
+
 def read_csv_preview(
     source: BinaryIO,
     delimiter: str,
@@ -129,30 +166,17 @@ def read_csv_preview(
     deadline: float | None = None,
 ) -> CsvPreview:
     """Validate every record while retaining only the header and a bounded sample."""
-    if delimiter not in CSV_DELIMITERS:
-        raise CsvPreviewError("INVALID_CSV", 1)
-    if not 0 <= max_rows <= MAX_ROWS or not 1 <= max_columns <= MAX_COLUMNS:
-        raise ValueError("CSV preview limits must stay within the supported bounds")
-
-    stream = TextIOWrapper(source, encoding="utf-8-sig", errors="surrogateescape", newline="")
-    try:
-        lines = _RecordLines(stream, delimiter, deadline)
-        reader = csv.reader(lines, delimiter=delimiter, strict=True)
-        columns = _header(lines.read_record(reader, 1), max_columns)
+    with csv_records(
+        source, delimiter, max_rows=max_rows, max_columns=max_columns, deadline=deadline
+    ) as (columns, records):
         rows = []
         row_count = 0
         cells_truncated = False
-        while (values := lines.read_record(reader, row_count + 2)) is not None:
+        for values in records:
             row_count += 1
-            if row_count > max_rows or len(values) > max_columns:
-                raise CsvPreviewError("CSV_LIMIT_EXCEEDED", row_count + 1)
-            if len(values) != len(columns):
-                raise CsvPreviewError("INVALID_CSV", row_count + 1)
             if include_rows and len(rows) < SAMPLE_ROWS:
                 cells_truncated = cells_truncated or any(
                     len(value) > MAX_PREVIEW_CELL_CHARS for value in values
                 )
                 rows.append(tuple(value[:MAX_PREVIEW_CELL_CHARS] for value in values))
         return CsvPreview(columns, row_count, tuple(rows), cells_truncated)
-    finally:
-        stream.detach()

@@ -1,10 +1,12 @@
 """Scope a source version and read its verified CSV under bounded file I/O."""
 
+from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from tempfile import TemporaryFile
 from threading import BoundedSemaphore
 from time import monotonic
+from typing import BinaryIO
 from uuid import UUID
 
 from sqlalchemy import and_, select
@@ -136,29 +138,17 @@ def dataset_file_slot(slots: BoundedSemaphore):
         slots.release()
 
 
-def read_verified_csv(
-    store: S3ObjectStore,
-    source: DatasetSource,
-    delimiter: CsvDelimiter,
-    *,
-    include_rows: bool,
-    max_rows: int,
-    max_columns: int,
-) -> CsvPreview:
+@contextmanager
+def verified_csv_original(
+    store: S3ObjectStore, source: DatasetSource
+) -> Iterator[tuple[BinaryIO, float]]:
     deadline = monotonic() + _FILE_SECONDS
     try:
         with TemporaryFile(mode="w+b") as original:
             if store.get(source.key, original, deadline=deadline) != source.expected:
                 raise source_mismatch()
             original.seek(0)
-            return read_csv_preview(
-                original,
-                CSV_DELIMITER_CHARS[delimiter],
-                include_rows=include_rows,
-                max_rows=max_rows,
-                max_columns=max_columns,
-                deadline=deadline,
-            )
+            yield original, deadline
     except CsvPreviewError as error:
         if error.code == "PREVIEW_TIMEOUT":
             raise DatasetSourceError(
@@ -184,3 +174,23 @@ def read_verified_csv(
         raise DatasetSourceError(
             503, "SOURCE_UNAVAILABLE", "The original file is temporarily unavailable."
         ) from None
+
+
+def read_verified_csv(
+    store: S3ObjectStore,
+    source: DatasetSource,
+    delimiter: CsvDelimiter,
+    *,
+    include_rows: bool,
+    max_rows: int,
+    max_columns: int,
+) -> CsvPreview:
+    with verified_csv_original(store, source) as (original, deadline):
+        return read_csv_preview(
+            original,
+            CSV_DELIMITER_CHARS[delimiter],
+            include_rows=include_rows,
+            max_rows=max_rows,
+            max_columns=max_columns,
+            deadline=deadline,
+        )

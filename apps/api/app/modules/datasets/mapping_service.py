@@ -226,20 +226,22 @@ def save_mapping(
         raise _unavailable() from None
 
 
+def read_mapping_revision(context, source: DatasetSource, ref: DatasetSourceRef, ordinal: int):
+    row = (
+        context.connection.execute(
+            select(*_FIELDS).where(*_scope(context, source, ref), DatasetMapping.ordinal == ordinal)
+        )
+        .mappings()
+        .one_or_none()
+    )
+    if row is None:
+        raise DatasetSourceError(404, "NOT_FOUND", "Resource not found.")
+    return _response(ref, row)
+
+
 def get_mapping(engine, token, codec, ref: DatasetSourceRef, ordinal: int) -> MappingResponse:
     try:
         with dataset_source_access(engine, token, codec, ref) as (context, source):
-            row = (
-                context.connection.execute(
-                    select(*_FIELDS).where(
-                        *_scope(context, source, ref), DatasetMapping.ordinal == ordinal
-                    )
-                )
-                .mappings()
-                .one_or_none()
-            )
-            if row is None:
-                raise DatasetSourceError(404, "NOT_FOUND", "Resource not found.")
-            return _response(ref, row)
+            return read_mapping_revision(context, source, ref, ordinal)
     except SQLAlchemyError, StorageError, AuditWriteError, ValidationError:
         raise _unavailable() from None
