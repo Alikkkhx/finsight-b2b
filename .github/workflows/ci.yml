@@ -58,7 +58,7 @@ jobs:
         run: uv run --locked python scripts/verify_stack.py --project finsight-ci --browser
       - name: Dependency advisories
         run: |
-          pnpm audit
+          pnpm audit:dependencies
           uv export --locked --all-packages --no-dev --no-hashes --output-file .local/requirements-audit.txt
           uvx pip-audit==2.10.1 --disable-pip --no-deps -r .local/requirements-audit.txt
       - name: Image inventory and fixable HIGH/CRITICAL gate

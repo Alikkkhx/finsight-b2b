@@ -9,6 +9,8 @@
     "pnpm": "11.28.10"
   },
   "scripts": {
+    "check:dependency-security": "node --test scripts/tests/dependency-security.test.ts && node scripts/dependency-security.ts --verify-only",
+    "audit:dependencies": "node scripts/dependency-security.ts",
     "check:toolchain": "node scripts/check-toolchain.ts && uv run --locked python scripts/check_workspace.py",
     "check:types": "tsc --project tsconfig.tools.json",
     "check:python": "uv run --locked ruff check . && uv run --locked ruff format --check .",
@@ -42,7 +44,7 @@
     "contracts:build": "pnpm --filter @finsight/contracts build",
     "contracts:smoke": "pnpm --filter @finsight/contracts test:live",
     "check:contracts": "pnpm contracts:check && pnpm contracts:build && pnpm --filter @finsight/contracts check:types && tsc -p packages/contracts/tests/tsconfig.json && pnpm --filter @finsight/contracts test",
-    "check": "pnpm run check:toolchain && pnpm run check:types && pnpm run check:python && pnpm run check:docs && pnpm run check:contracts && pnpm run check:web && pnpm run check:accounts && pnpm run check:audit && pnpm run check:access && pnpm run check:bootstrap && pnpm run check:sessions && pnpm run check:queue && pnpm run check:storage && pnpm run check:http-auth",
+    "check": "pnpm run check:toolchain && pnpm run check:dependency-security && pnpm run check:types && pnpm run check:python && pnpm run check:docs && pnpm run check:contracts && pnpm run check:web && pnpm run check:accounts && pnpm run check:audit && pnpm run check:access && pnpm run check:bootstrap && pnpm run check:sessions && pnpm run check:queue && pnpm run check:storage && pnpm run check:http-auth",
     "check:http-auth": "uv run --locked pytest apps/api/tests/test_http_auth.py apps/api/tests/test_auth_transport.py -q -W error",
     "check:web-auth-e2e": "pnpm --filter @finsight/web test:auth-e2e"
   },

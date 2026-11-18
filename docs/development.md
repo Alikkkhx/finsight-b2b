@@ -44,6 +44,8 @@ Lifecycle scripts зависимостей pnpm выключены через `i
 
 В 0.5 добавлены openapi-typescript 7.13.0, openapi-fetch 0.17.0 и Redocly 1.34.22. Peer TypeScript генератора удовлетворён локальным 5.9.3 без изменения root 6.0.3. Узкие Redocly packageExtensions и patch/override minimatch 11.0.1 фиксируются в pnpm-workspace.yaml, patches и lockfile; причины и regression test описаны в [contracts](api/contracts.md). Не удалять их ради уменьшения diff или отключать declaration checking.
 
+При закрытии 2.13 добавлены version-scoped picomatch patches, `pnpm check:dependency-security` и `pnpm audit:dependencies`. Первый входит в общий check, второй сохраняет полный registry audit и отдельно подтверждает защиту фактического исходного кода. Возможности ограничены и срок пересмотра закреплён в [политике](security/dependency-remediation.md); исходная версия по-прежнему отмечается прямым `pnpm audit`. Не заменять gate игнорированием CVE или аудитом только production-зависимостей.
+
 `pnpm install --frozen-lockfile` отклоняет рассогласование manifest/lock. `uv sync --locked` также проверяет актуальность manifest; один `uv sync --frozen` такой проверки не делает. Если нужен именно frozen sync, сначала выполняется `uv lock --check`, затем `uv sync --frozen --all-packages`. См. [uv locking](https://docs.astral.sh/uv/concepts/projects/sync/).
 
 Обновление версии — отдельное осознанное изменение pins/manifests и lockfiles с проверками. После изменения Python minor синхронизируются root/API `requires-python` и Ruff target; после изменения Node — `.node-version`, engines и соответствующие typings. `latest`, диапазоны прямых JS-зависимостей и незаметное обновление lock при обычной проверке не используются.

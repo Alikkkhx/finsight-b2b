@@ -26,3 +26,5 @@ packageExtensions:
 
 patchedDependencies:
   '@redocly/openapi-core@1.34.22': patches/@redocly__openapi-core@1.34.22.patch
+  picomatch@2.3.2: patches/picomatch@2.3.2.patch
+  picomatch@4.0.7: patches/picomatch@4.0.7.patch

@@ -1,0 +1,14 @@
+diff --git a/lib/parse.js b/lib/parse.js
+index caa2b86aa5a567df33cef4bda3c7a97794f439f8..bdc581e0cd55c5a1361fd48baa90476b1a31fe32 100644
+--- a/lib/parse.js
++++ b/lib/parse.js
+@@ -341,2 +341,9 @@ const parse = (input, options) => {
++  // FinSight tooling policy: these sequences are unsupported, including quoted
++  // or escaped spellings. Reject before compilation and independent of options.
++  // GHSA-fc5q-39xc-vjpf: repeated wildcard extglobs can backtrack exponentially.
++  if (input.includes('+(') || input.includes('*(')) {
++    throw new SyntaxError('Repeated extglobs are disabled (GHSA-fc5q-39xc-vjpf)');
++  }
++
+   const bos = { type: 'bos', value: '', output: opts.prepend || '' };
+   const tokens = [bos];
