@@ -98,8 +98,11 @@ export function checkAudit(value: unknown, versions: ReadonlySet<string>, now = 
 }
 
 function pnpm(args: string[]): { status: number; value: unknown } {
-  const entry = process.env.npm_execpath;
-  assert(entry && /pnpm\.(?:[cm]?js)$/.test(entry), "Run via the pinned pnpm script");
+  const configuredEntry = process.env.npm_execpath;
+  assert(configuredEntry, "Run via the pinned pnpm script");
+  // npm global installs expose /usr/local/bin/pnpm as a symlink without an extension.
+  const entry = realpathSync(configuredEntry);
+  assert(/pnpm\.(?:[cm]?js)$/.test(entry), "Run via the pinned pnpm script");
   const result = spawnSync(process.execPath, [entry, ...args], {
     cwd: ROOT, encoding: "utf8", timeout: 120_000, maxBuffer: 16 * 1024 * 1024,
     windowsHide: true,
