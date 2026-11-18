@@ -91,4 +91,6 @@ Pytest driver traceback может включать пароль в локаль
 
 Ревизия 0016 добавляет чтение шести столбцов промежуточных выдач для сверки: `organization_id`, `branch_id`, `import_id`, `row_number`, `loan_key`, `application_key`. FORCE RLS действует при чтении. [ADR-0036](decisions/0036-disbursement-reconciliation.md).
 
-Текущий head 0017 добавляет `data_releases` с FORCE RLS, составными ссылками на импорт и версии источников и аудитом `release.create`. Runtime читает и создаёт черновики. Идентификатор, время и состояние выставляет PostgreSQL. Откат останавливается при наличии черновика или события аудита. [ADR-0037](decisions/0037-data-release-drafts.md).
+Ревизия 0017 добавляет `data_releases` с FORCE RLS, составными ссылками на импорт и версии источников и аудитом `release.create`. Runtime читает и создаёт черновики. Идентификатор, время и состояние выставляет PostgreSQL. Откат останавливается при наличии черновика или события аудита. [ADR-0037](decisions/0037-data-release-drafts.md).
+
+Текущий head 0018 добавляет `coverage_controls`, `release_validations` и составной ключ области выпуска. Runtime читает контроли и сохраняет вердикт с аудитом. Откат блокируется при наличии истории контролей или проверок. [ADR-0038](decisions/0038-release-validation.md).

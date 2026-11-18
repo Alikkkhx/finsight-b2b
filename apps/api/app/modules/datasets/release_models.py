@@ -19,6 +19,7 @@ from app.db.metadata import Base
 class DataRelease(Base):
     __tablename__ = "data_releases"
     __table_args__ = (
+        UniqueConstraint("organization_id", "branch_id", "id", name="uq_data_releases_scope"),
         ForeignKeyConstraint(
             ["organization_id", "created_by"],
             ["app.users.organization_id", "app.users.id"],

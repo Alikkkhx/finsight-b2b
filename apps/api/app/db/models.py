@@ -18,6 +18,7 @@ from app.modules.datasets.mapping_models import DatasetMapping
 from app.modules.datasets.models import Dataset, DatasetVersion
 from app.modules.datasets.quality_models import QualityReport
 from app.modules.datasets.release_models import DataRelease
+from app.modules.datasets.release_validation_models import CoverageControl, ReleaseValidation
 from app.modules.datasets.upload_models import DatasetUpload
 from app.modules.jobs.models import Job, JobAttempt, JobRoute, OutboxEvent
 from app.modules.organizations.models import Organization
@@ -28,7 +29,9 @@ __all__ = [
     "AuthSession",
     "AuditLog",
     "Branch",
+    "CoverageControl",
     "DataRelease",
+    "ReleaseValidation",
     "Dataset",
     "DatasetMapping",
     "DatasetUpload",

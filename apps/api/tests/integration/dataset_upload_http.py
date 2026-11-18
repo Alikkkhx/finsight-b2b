@@ -70,6 +70,8 @@ def remove_upload_fixture(owner, store, bank):
             "job_attempts",
             "outbox_events",
             "jobs",
+            "release_validations",
+            "coverage_controls",
             "data_releases",
             "staged_disbursements",
             "import_runs",
@@ -493,6 +495,8 @@ def audit_fault(owner, bank, *, action="dataset.upload"):
         "dataset.map",
         "job.queue",
         "release.create",
+        "release.validate",
+        "release.control",
         "access.check",
     }
     name = "dataset_audit_fault_" + uuid4().hex

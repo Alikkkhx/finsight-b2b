@@ -33,7 +33,7 @@ def test_migration_head_and_no_schema_drift(engines):
     with engines["migrator"].connect() as connection:
         assert connection.scalars(
             text("SELECT version_num FROM migration.alembic_version")
-        ).all() == ["0017"]
+        ).all() == ["0018"]
         tables = connection.scalars(
             text("SELECT tablename FROM pg_tables WHERE schemaname='app'")
         ).all()
@@ -43,6 +43,7 @@ def test_migration_head_and_no_schema_drift(engines):
             "auth_routes",
             "auth_sessions",
             "branches",
+            "coverage_controls",
             "data_releases",
             "dataset_mappings",
             "dataset_uploads",
@@ -56,6 +57,7 @@ def test_migration_head_and_no_schema_drift(engines):
             "outbox_events",
             "quality_reports",
             "refresh_tokens",
+            "release_validations",
             "roles",
             "staged_disbursements",
             "user_branch_grants",
@@ -99,6 +101,11 @@ def test_runtime_dml_and_decimal_roundtrip(engines, probe_table):
         "SELECT * FROM app.staged_disbursements",
         "SELECT amount FROM app.staged_disbursements",
         "SELECT event_key FROM app.staged_disbursements",
+        "INSERT INTO app.coverage_controls (id) VALUES (gen_random_uuid())",
+        "UPDATE app.coverage_controls SET profile = 'disbursement-release-v1' WHERE false",
+        "DELETE FROM app.coverage_controls WHERE false",
+        "UPDATE app.release_validations SET error_count=0 WHERE false",
+        "DELETE FROM app.release_validations WHERE false",
         "UPDATE app.data_releases SET state = 'draft' WHERE false",
         "DELETE FROM app.data_releases WHERE false",
         "UPDATE app.import_runs SET row_count = 0 WHERE false",

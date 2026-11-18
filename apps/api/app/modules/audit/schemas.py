@@ -12,6 +12,8 @@ _SCOPED_RESOURCES = {
     "dataset.validate": "quality_report",
     "dataset.import": "import_run",
     "release.create": "data_release",
+    "release.validate": "release_check",
+    "release.control": "coverage_control",
     "job.queue": "job",
 }
 
@@ -61,6 +63,8 @@ class AuditEvent(AuditPayload):
         "dataset.validate",
         "dataset.import",
         "release.create",
+        "release.validate",
+        "release.control",
         "job.queue",
     ]
     resource_type: Literal[
@@ -74,6 +78,8 @@ class AuditEvent(AuditPayload):
         "quality_report",
         "import_run",
         "data_release",
+        "release_check",
+        "coverage_control",
     ]
     resource_id: UUID
     outcome: Literal["succeeded", "denied"]
@@ -100,7 +106,7 @@ class AuditEvent(AuditPayload):
             if (
                 self.outcome != "succeeded"
                 or self.resource_type != _SCOPED_RESOURCES[self.action]
-                or self.actor_kind != "user"
+                or self.actor_kind != ("system" if self.action == "release.control" else "user")
                 or self.branch_id is None
                 or self.metadata != AuditMetadata()
             ):

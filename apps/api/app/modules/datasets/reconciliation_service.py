@@ -39,7 +39,7 @@ class ReferenceError(DatasetSourceError):
 
 
 @dataclass(frozen=True, slots=True)
-class _Sources:
+class ReconciliationSources:
     disbursements: DatasetSource
     applications: DatasetSource
     loans: DatasetSource
@@ -61,7 +61,9 @@ def _reference(context, source, specified: ReferenceFile, kind: ReferenceKind) -
     return reference
 
 
-def _sources(context, source, ref, command: ReconcileRequest) -> _Sources:
+def reconciliation_sources(
+    context, source, ref, command: ReconcileRequest
+) -> ReconciliationSources:
     run = context.connection.execute(
         select(ImportRun.row_count, ImportRun.mapping_version).where(
             ImportRun.organization_id == context.access.organization_id,
@@ -72,7 +74,7 @@ def _sources(context, source, ref, command: ReconcileRequest) -> _Sources:
     ).one_or_none()
     if run is None:
         raise DatasetSourceError(404, "NOT_FOUND", "Resource not found.")
-    return _Sources(
+    return ReconciliationSources(
         source,
         _reference(context, source, command.applications, "applications"),
         _reference(context, source, command.loans, "loans"),
@@ -81,7 +83,7 @@ def _sources(context, source, ref, command: ReconcileRequest) -> _Sources:
     )
 
 
-def _read_references(
+def read_reference_keys(
     store, source, specified, kind: ReferenceKind, *, max_rows, max_columns
 ) -> dict[str, tuple[int, str]]:
     key_name = "application_key" if kind == "applications" else "loan_key"
@@ -122,7 +124,9 @@ def _read_references(
         raise ReferenceError(kind, error) from None
 
 
-def _compare(context, sources, ref, command, applications, loans) -> ReconcileResponse:
+def compare_disbursement_links(
+    context, sources, ref, command, applications, loans
+) -> ReconcileResponse:
     errors: list[ReconciliationIssue] = []
     error_count = 0
 
@@ -196,11 +200,11 @@ def reconcile_disbursements(
 ) -> ReconcileResponse:
     try:
         with dataset_source_access(engine, token, codec, ref) as (context, source):
-            sources = _sources(context, source, ref, command)
+            sources = reconciliation_sources(context, source, ref, command)
 
         with dataset_file_slot(slots):
             try:
-                applications = _read_references(
+                applications = read_reference_keys(
                     store,
                     sources.applications,
                     command.applications,
@@ -208,7 +212,7 @@ def reconcile_disbursements(
                     max_rows=max_rows,
                     max_columns=max_columns,
                 )
-                loans = _read_references(
+                loans = read_reference_keys(
                     store,
                     sources.loans,
                     command.loans,
@@ -218,12 +222,14 @@ def reconcile_disbursements(
                 )
             except DatasetSourceError:
                 with dataset_source_access(engine, token, codec, ref) as (context, source):
-                    if _sources(context, source, ref, command) != sources:
+                    if reconciliation_sources(context, source, ref, command) != sources:
                         raise _unavailable() from None
                 raise
             with dataset_source_access(engine, token, codec, ref) as (context, source):
-                if _sources(context, source, ref, command) != sources:
+                if reconciliation_sources(context, source, ref, command) != sources:
                     raise _unavailable()
-                return _compare(context, sources, ref, command, applications, loans)
+                return compare_disbursement_links(
+                    context, sources, ref, command, applications, loans
+                )
     except SQLAlchemyError, AuditWriteError:
         raise _unavailable() from None

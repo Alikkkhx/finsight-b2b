@@ -76,6 +76,8 @@ def test_served_schema_matches_generated_snapshot():
         "/api/v1/datasets/{dataset_id}/reconcile",
         "/api/v1/data-releases",
         "/api/v1/data-releases/{release_id}",
+        "/api/v1/data-releases/{release_id}/validate",
+        "/api/v1/data-releases/{release_id}/validation",
         "/api/v1/datasets/{dataset_id}/validate",
         "/api/v1/datasets/{dataset_id}/preview",
         "/api/v1/jobs/{job_id}",

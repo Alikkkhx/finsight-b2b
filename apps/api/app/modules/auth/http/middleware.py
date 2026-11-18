@@ -55,6 +55,7 @@ STAFF_ITEM = re.compile(r"/api/v1/users/[^/]+/(access|deactivate)")
 DATASET_PREVIEW = re.compile(r"/api/v1/datasets/[^/]+/preview")
 DATASET_MAPPING = re.compile(r"/api/v1/datasets/[^/]+/mapping")
 DATASET_QUALITY = re.compile(r"/api/v1/datasets/[^/]+/(quality|validate|import|reconcile)")
+RELEASE_VALIDATION = re.compile(r"/api/v1/data-releases/[^/]+/(validate|validation)")
 DATA_RELEASE = re.compile(r"/api/v1/data-releases/[^/]+")
 JOB_STATUS = re.compile(r"/api/v1/jobs/[^/]+")
 STAFF_WRITES = {
@@ -79,6 +80,10 @@ def route_policy(method: str, path: str) -> RoutePolicy | None:
             ("POST", "import"): QUALITY_WRITE,
             ("POST", "reconcile"): QUALITY_WRITE,
         }.get((method, match[1]))
+    if match := RELEASE_VALIDATION.fullmatch(path):
+        return {("POST", "validate"): QUALITY_WRITE, ("GET", "validation"): JOB_STATUS_READ}.get(
+            (method, match[1])
+        )
     if method == "GET" and (JOB_STATUS.fullmatch(path) or DATA_RELEASE.fullmatch(path)):
         return JOB_STATUS_READ
     match = STAFF_ITEM.fullmatch(path)
