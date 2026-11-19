@@ -1,8 +1,9 @@
 FROM python:3.14.10-slim-bookworm@sha256:516b51cb9db2ef061e465c803e50f64361b82cefd91e525b889b967b83e83527 AS certificates
-FROM golang:1.27.3-bookworm@sha256:d9b6a1beb9474adc2a1ce842573639b44b2a0dd49b6669f51d3821baf9ec37c9 AS gosu
+FROM golang:1.27.4-bookworm@sha256:4fa7c968ba93f1635670522dbb01a2c78150443e1385746924566079f36570ea AS gosu
 ENV CGO_ENABLED=0 GOTOOLCHAIN=local
 # Same gosu 1.20 source as upstream; refresh its embedded Go standard library.
 RUN go install -trimpath github.com/tianon/gosu@29b939aa5bd4dc588af765b8248f6e39150d2565 \
+    && go version -m /go/bin/gosu | awk 'NR == 1 && $NF == "go1.27.4" {fixed=1} END {exit !fixed}' \
     && /go/bin/gosu --version \
     && /go/bin/gosu nobody id
 

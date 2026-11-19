@@ -1,4 +1,4 @@
-FROM golang:1.27.3-bookworm@sha256:d9b6a1beb9474adc2a1ce842573639b44b2a0dd49b6669f51d3821baf9ec37c9 AS weed
+FROM golang:1.27.4-bookworm@sha256:4fa7c968ba93f1635670522dbb01a2c78150443e1385746924566079f36570ea AS weed
 ENV CGO_ENABLED=0 GOTOOLCHAIN=local GOPROXY=https://proxy.golang.org GOSUMDB=sum.golang.org
 WORKDIR /build/seaweedfs
 
@@ -21,6 +21,7 @@ RUN --mount=type=cache,id=finsight-seaweedfs-mod,target=/go/pkg/mod,sharing=lock
     && go build -p 2 -mod=readonly -trimpath -buildvcs=false \
         -ldflags '-s -w -X github.com/seaweedfs/seaweedfs/weed/util/version.COMMIT=984eac6a7' \
         -o /out/weed ./weed \
+    && go version -m /out/weed | awk 'NR == 1 && $NF == "go1.27.4" {fixed=1} END {exit !fixed}' \
     && go version -m /out/weed | awk '$1 == "dep" && $2 == "golang.org/x/net" && $3 == "v0.62.0" {fixed=1} END {exit !fixed}'
 
 FROM chrislusf/seaweedfs:4.52@sha256:57877e32bb90073b37dc109b438ba66e84fd5ed9ced5f5c04f56444ef243ce59
