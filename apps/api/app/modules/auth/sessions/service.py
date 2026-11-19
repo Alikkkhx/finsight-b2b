@@ -80,6 +80,11 @@ def _pair(c, codec, org, user, session, version, now, expiry):
     refresh = new_refresh(org, session)
     parsed = parse_refresh(refresh)
     access = codec.issue_access(org, user, session, version, now, expiry)
+    try:
+        # Do not commit a pair the API cannot yet accept (e.g. DB clock ahead).
+        codec.decode_access(access)
+    except SessionDenied:
+        raise SessionError() from None
     repo.add_refresh(c, org, session, parsed.token_id, refresh_digest(refresh), now)
     return SessionTokens(org, user, session, access, refresh, expiry)
 
@@ -273,7 +278,7 @@ def _refresh_mutation(engine, token, codec, *, logout):
                         row["user_id"],
                         route.session_id,
                         row["authorization_version"],
-                        now,
+                        max(now, row["created_at"]),
                         row["expires_at"],
                     )
                     record_success(

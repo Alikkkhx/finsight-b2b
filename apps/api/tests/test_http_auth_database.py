@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from threading import Event
 from time import monotonic, sleep
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
@@ -17,6 +18,7 @@ from app.modules.auth.bootstrap.service import bootstrap_organization
 from app.modules.auth.http.cookies import cookie_names
 from app.modules.auth.http.limiter import RateLimited
 from app.modules.auth.http.protocol import client_address
+from app.modules.auth.sessions.tokens import FAMILY_SECONDS
 from fastapi.testclient import TestClient
 from httpx2 import Cookies
 from pydantic import SecretStr
@@ -91,6 +93,42 @@ def session_rows(engines, case):
         return (
             c.execute(text("SELECT * FROM app.auth_sessions ORDER BY created_at")).mappings().all()
         )
+
+
+def test_csrf_recovers_after_api_clock_backstep_without_extending_family(
+    engines, auth_case, monkeypatch
+):
+    case = auth_case
+    client = case["client"]
+    assert sign_in(case).status_code == 200
+    original = session_rows(engines, case)[0]
+    names = cookie_names(case["app"].state.settings)
+    previous = client.cookies[names.csrf]
+    deadline = int(original["expires_at"].timestamp())
+    # Isolate the CSRF clock. Do not patch Python's shared time module or the DB clock.
+    now = deadline - FAMILY_SECONDS - 1
+    monkeypatch.setattr("app.modules.auth.http.protocol.time", SimpleNamespace(time=lambda: now))
+
+    response = client.get("/api/v1/auth/csrf")
+    assert response.status_code == 200
+    token = response.json()["csrf_token"]
+    assert bool(token != previous and client.cookies[names.csrf] == token)
+    assert token.split(".")[2:4] == [original["organization_id"].hex, original["id"].hex]
+    assert int(token.split(".")[-2]) == deadline - 1
+    # Regeneration repairs only CSRF. It does not create a new family or grant access.
+    assert client.get("/api/v1/auth/me").status_code == 200
+    headers = {"Origin": ORIGIN, "X-CSRF-Token": token}
+    assert client.post("/api/v1/auth/refresh", headers=headers).status_code == 200
+    rows = session_rows(engines, case)
+    assert len(rows) == 1 and rows[0]["expires_at"] == original["expires_at"]
+    token = csrf(case)
+    assert (
+        client.post(
+            "/api/v1/auth/logout", headers={"Origin": ORIGIN, "X-CSRF-Token": token}
+        ).status_code
+        == 200
+    )
+    assert client.get("/api/v1/auth/me").status_code == 401
 
 
 def test_http_login_me_cookie_attributes_and_no_bearer_json(engines, auth_case):

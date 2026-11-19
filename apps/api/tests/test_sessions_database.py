@@ -132,6 +132,70 @@ def test_rotation_retains_consumed_hash_and_absolute_expiry(engines, bank, codec
     assert [row.action for row in data["audit"]][-1] == "session.refresh"
 
 
+@pytest.mark.parametrize("operation", ["rotate", "reuse", "logout", "inactive"])
+def test_session_mutations_remain_atomic_when_database_clock_steps_back(
+    engines, bank, codec, monkeypatch, operation
+):
+    engine = engines["runtime"]
+    first = start(engine, bank, codec)
+    if operation == "reuse":
+        rotate_session(engine, first.refresh_token, codec)
+    original = rows(engine, bank)
+    before_creation = original["sessions"][0]["created_at"] - timedelta(seconds=1)
+    monkeypatch.setattr("app.modules.auth.sessions.service._now", lambda c: before_creation)
+
+    if operation == "rotate":
+        successor = rotate_session(engine, first.refresh_token, codec)
+        assert successor.expires_at == first.expires_at
+        with authenticated_transaction(engine, successor.access_token, codec) as context:
+            assert context.session_id == first.session_id
+    elif operation == "logout":
+        assert revoke_session(engine, first.refresh_token)
+    else:
+        if operation == "inactive":
+            with tenant_transaction(engines["migrator"], bank.organization_id) as connection:
+                connection.execute(text("UPDATE app.users SET status='inactive'"))
+        with pytest.raises(SessionDenied):
+            rotate_session(engine, first.refresh_token, codec)
+
+    after = rows(engine, bank)
+    session = after["sessions"][0]
+    assert session["expires_at"] == original["sessions"][0]["expires_at"]
+    for refresh in after["refresh"]:
+        if refresh["consumed_at"] is not None:
+            assert refresh["consumed_at"] >= refresh["created_at"]
+    if operation != "rotate":
+        assert session["revoked_at"] >= session["created_at"]
+        assert (
+            session["revocation_reason"]
+            == {"logout": "logout", "reuse": "reuse", "inactive": "inactive"}[operation]
+        )
+        assert after["audit"][-1].action == (
+            "session.reuse" if operation == "reuse" else "session.revoke"
+        )
+        assert_denied(engine, first, codec)
+
+
+@pytest.mark.parametrize("operation", ["create", "rotate"])
+def test_future_jwt_clock_fails_before_committing_a_session_pair(
+    engines, bank, codec, monkeypatch, operation
+):
+    engine = engines["runtime"]
+    first = start(engine, bank, codec)
+    before = rows(engine, bank)
+    ahead = datetime.now(UTC) + timedelta(seconds=60)
+    monkeypatch.setattr("app.modules.auth.sessions.service._now", lambda c: ahead)
+    with pytest.raises(SessionError) as error:
+        if operation == "create":
+            start(engine, bank, codec)
+        else:
+            rotate_session(engine, first.refresh_token, codec)
+    assert type(error.value) is SessionError
+    assert rows(engine, bank) == before
+    with authenticated_transaction(engine, first.access_token, codec):
+        pass
+
+
 def test_reuse_commits_revocation_before_denial_and_kills_every_access(engines, bank, codec):
     engine = engines["runtime"]
     first = start(engine, bank, codec)

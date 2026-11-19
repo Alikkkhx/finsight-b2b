@@ -12,7 +12,7 @@ from uuid import UUID
 
 from pydantic import SecretStr
 
-from app.modules.auth.sessions.tokens import TokenCodec
+from app.modules.auth.sessions.tokens import FAMILY_SECONDS, TokenCodec
 
 
 class AuthProtocolError(ValueError):
@@ -90,8 +90,10 @@ class CsrfCodec:
         scope = (
             "p" if binding is None else f"s.{binding.organization_id.hex}.{binding.session_id.hex}"
         )
-        expiry = now + 600 if binding is None else binding.expires_at
-        if not now < expiry <= now + 7 * 86400:
+        # A backwards wall-clock step can put a proven family beyond today's horizon.
+        # Reissue with a shorter deadline; never extend the family or relax validation.
+        expiry = now + 600 if binding is None else min(binding.expires_at, now + FAMILY_SECONDS)
+        if not now < expiry <= now + FAMILY_SECONDS:
             raise AuthProtocolError()
         value = f"fsc1.{scope}.{secrets.token_urlsafe(32)}.{expiry}"
         return value + "." + self._mac(value)
@@ -127,7 +129,7 @@ class CsrfCodec:
                 raise ValueError()
             deadline = int(expires)
             now = int(time.time())
-            if not now < deadline <= now + (7 * 86400 if session else 600):
+            if not now < deadline <= now + (FAMILY_SECONDS if session else 600):
                 raise ValueError()
             if session and deadline > binding.expires_at:
                 raise ValueError()

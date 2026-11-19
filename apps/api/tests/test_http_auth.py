@@ -1,6 +1,7 @@
 """Offline protocol properties; live authentication is tested against real PostgreSQL."""
 
 import time
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
@@ -11,7 +12,7 @@ from app.modules.auth.http.protocol import (
     canonical_origin,
     client_address,
 )
-from app.modules.auth.sessions.tokens import TokenCodec
+from app.modules.auth.sessions.tokens import FAMILY_SECONDS, TokenCodec
 from pydantic import SecretBytes
 
 
@@ -49,6 +50,49 @@ def test_signature_tampering_and_other_key_are_rejected(csrf):
     other = CsrfCodec(TokenCodec(SecretBytes(bytes(reversed(range(32))))))
     with pytest.raises(AuthProtocolError):
         other.validate(value, value)
+
+
+@pytest.mark.parametrize("backstep", [1, 60])
+def test_csrf_renewal_after_clock_backstep_only_shortens_deadline(csrf, monkeypatch, backstep):
+    issued_at = 1_900_000_000
+    monkeypatch.setattr(
+        "app.modules.auth.http.protocol.time", SimpleNamespace(time=lambda: issued_at)
+    )
+    binding = CsrfBinding(uuid4(), uuid4(), issued_at + FAMILY_SECONDS)
+    previous = csrf.issue(binding)
+    now = issued_at - backstep
+    monkeypatch.setattr("app.modules.auth.http.protocol.time", SimpleNamespace(time=lambda: now))
+
+    # Keep strict validation: the old token lies outside the current lifetime bound.
+    with pytest.raises(AuthProtocolError):
+        csrf.validate(previous, previous, binding=binding)
+    renewed = csrf.issue(binding)
+    assert int(renewed.split(".")[-2]) == now + FAMILY_SECONDS < binding.expires_at
+    assert csrf.validate(renewed, renewed, binding=binding) == renewed
+    with pytest.raises(AuthProtocolError):
+        csrf.validate(renewed, previous, binding=binding)
+
+
+@pytest.mark.parametrize("remaining", [0, -1])
+def test_csrf_renewal_cannot_extend_an_expired_session(csrf, monkeypatch, remaining):
+    now = 1_900_000_000
+    monkeypatch.setattr("app.modules.auth.http.protocol.time", SimpleNamespace(time=lambda: now))
+    binding = CsrfBinding(uuid4(), uuid4(), now + remaining)
+    with pytest.raises(AuthProtocolError):
+        csrf.issue(binding)
+
+
+def test_csrf_renewal_never_exceeds_the_absolute_session_deadline(csrf, monkeypatch):
+    now = 1_900_000_000
+    monkeypatch.setattr("app.modules.auth.http.protocol.time", SimpleNamespace(time=lambda: now))
+    binding = CsrfBinding(uuid4(), uuid4(), now + 1)
+    token = csrf.issue(binding)
+    assert int(token.split(".")[-2]) == binding.expires_at
+    monkeypatch.setattr(
+        "app.modules.auth.http.protocol.time", SimpleNamespace(time=lambda: now + 1)
+    )
+    with pytest.raises(AuthProtocolError):
+        csrf.validate(token, token, binding=binding)
 
 
 @pytest.mark.parametrize(

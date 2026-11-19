@@ -3,7 +3,7 @@
 from hashlib import sha256
 from uuid import UUID
 
-from sqlalchemy import insert, select, text, update
+from sqlalchemy import func, insert, select, text, update
 from sqlalchemy.engine import Connection
 
 from app.modules.auth.sessions.models import AuthSession, RefreshToken
@@ -69,7 +69,8 @@ def consume(c: Connection, org: UUID, session: UUID, token: UUID, now):
                 RefreshToken.id == token,
                 RefreshToken.consumed_at.is_(None),
             )
-            .values(consumed_at=now)
+            # Persist the security effect even if wall time stepped behind creation.
+            .values(consumed_at=func.greatest(RefreshToken.created_at, now))
         ).rowcount
         == 1
     )
@@ -84,7 +85,7 @@ def revoke(c: Connection, org: UUID, session: UUID, now, reason: str):
                 AuthSession.id == session,
                 AuthSession.revoked_at.is_(None),
             )
-            .values(revoked_at=now, revocation_reason=reason)
+            .values(revoked_at=func.greatest(AuthSession.created_at, now), revocation_reason=reason)
         ).rowcount
         == 1
     )
