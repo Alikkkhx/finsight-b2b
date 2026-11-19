@@ -10,10 +10,14 @@ from app.core.errors import RESPONSE_HEADERS, ErrorResponse, error_response
 from app.modules.auth.http.cookies import access_cookie, check_access_csrf
 from app.modules.auth.http.router import MUTATION_HEADERS, SESSION_SECURITY
 from app.modules.datasets.dataset_source import DatasetSourceError
-from app.modules.datasets.release_schemas import DraftReleaseRequest, DraftReleaseResponse
+from app.modules.datasets.release_schemas import (
+    DataReleaseResponse,
+    DraftReleaseRequest,
+    DraftReleaseResponse,
+)
 from app.modules.datasets.release_service import (
     create_draft_release,
-    read_draft_release,
+    read_release_status,
     release_request,
 )
 from app.modules.datasets.upload_schemas import IdempotencyKey
@@ -58,16 +62,16 @@ def create_release(
 @router.get(
     "/{release_id}",
     operation_id="readDraftDataRelease",
-    response_model=DraftReleaseResponse,
+    response_model=DataReleaseResponse,
     responses={status: _ERRORS[status] for status in (400, 401, 403, 404, 422, 429, 503)},
     openapi_extra=SESSION_SECURITY,
 )
-def read_release(request: Request, release_id: UUID) -> DraftReleaseResponse | JSONResponse:
+def read_release(request: Request, release_id: UUID) -> DataReleaseResponse | JSONResponse:
     resources = request.app.state.auth_resources
     token = access_cookie(request)
     request_id = UUID(request.state.request_id)
     try:
         with release_request(resources.engine, token, resources.codec, request_id) as context:
-            return read_draft_release(context, release_id)
+            return read_release_status(context, release_id)
     except DatasetSourceError as error:
         return error_response(request.state.request_id, error.status, error.code, str(error))

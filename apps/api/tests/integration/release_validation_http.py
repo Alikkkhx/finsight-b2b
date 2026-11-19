@@ -420,5 +420,5 @@ def test_control_cli_is_bounded_and_idempotent(live_upload):
     assert protected.value.orig.sqlstate == "55000"
     with owner.connect() as connection:
         assert (
-            connection.scalar(text("SELECT version_num FROM migration.alembic_version")) == "0018"
+            connection.scalar(text("SELECT version_num FROM migration.alembic_version")) == "0019"
         )

@@ -270,6 +270,34 @@ def _check(context, inputs, references, records, issues):
     return count, issues
 
 
+def load_publishable_release(context, release_id, request_id):
+    """Return a validated, independent, version-bound snapshot in the caller transaction."""
+    draft = read_draft_release(context, release_id)
+    saved = _stored(context, release_id)
+    if (
+        saved is None
+        or saved["error_count"]
+        or saved["control_id"] is None
+        or saved["rules_version"] != 1
+    ):
+        raise DatasetSourceError(409, "RELEASE_NOT_VALIDATED", "A validated release is required.")
+    inputs = _load_inputs(context, draft, saved["control_id"], request_id)
+    return inputs, _response(inputs, saved)
+
+
+def scan_publication_sources(store, inputs, *, max_rows, max_columns):
+    """Reuse the same bounded original-file checks as validation, outside a transaction."""
+    return _scan(store, inputs, max_rows=max_rows, max_columns=max_columns)
+
+
+def confirm_publication_sources(context, inputs, scanned):
+    count, _ = _check(context, inputs, *scanned)
+    if count:
+        raise DatasetSourceError(
+            409, "RELEASE_SOURCE_CHANGED", "Release sources no longer pass validation."
+        )
+
+
 def validate_release(
     engine,
     token,

@@ -70,6 +70,8 @@ def remove_upload_fixture(owner, store, bank):
             "job_attempts",
             "outbox_events",
             "jobs",
+            "branch_release_heads",
+            "release_publications",
             "release_validations",
             "coverage_controls",
             "data_releases",
@@ -170,7 +172,7 @@ def upload(client, headers, *, branch, key, payload=CSV, **changes):
 
 
 def rows(owner, bank, table):
-    assert table in TEST_TABLES
+    assert table in (*TEST_TABLES, "release_publications", "branch_release_heads")
     with tenant_transaction(owner, bank.id) as c:
         return (
             c.execute(
@@ -497,6 +499,7 @@ def audit_fault(owner, bank, *, action="dataset.upload"):
         "release.create",
         "release.validate",
         "release.control",
+        "release.publish",
         "access.check",
     }
     name = "dataset_audit_fault_" + uuid4().hex

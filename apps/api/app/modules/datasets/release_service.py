@@ -19,9 +19,11 @@ from app.modules.branches.models import Branch
 from app.modules.datasets.audit import record_dataset_denial
 from app.modules.datasets.dataset_source import DatasetSourceError, dataset_source_for
 from app.modules.datasets.import_models import ImportRun
+from app.modules.datasets.publication_models import ReleasePublication
 from app.modules.datasets.reconciliation_schemas import ReferenceFile
 from app.modules.datasets.release_models import DataRelease
 from app.modules.datasets.release_schemas import (
+    DataReleaseResponse,
     DraftDisbursements,
     DraftReleaseRequest,
     DraftReleaseResponse,
@@ -118,6 +120,20 @@ def _find_replay(context: AuthenticatedContext, key_hash: str, request_hash: str
             409, "IDEMPOTENCY_CONFLICT", "This idempotency key was used for a different request."
         )
     return row.id
+
+
+def read_release_status(context: AuthenticatedContext, release_id: UUID) -> DataReleaseResponse:
+    """Expose lifecycle state without changing the original draft/validation snapshot."""
+    draft = read_draft_release(context, release_id)
+    published = context.connection.scalar(
+        select(ReleasePublication.release_id).where(
+            ReleasePublication.organization_id == context.access.organization_id,
+            ReleasePublication.release_id == release_id,
+        )
+    )
+    return DataReleaseResponse.model_validate(
+        draft.model_dump() | {"state": "published" if published else "draft"}
+    )
 
 
 def _check_inputs(context: AuthenticatedContext, command: DraftReleaseRequest) -> None:

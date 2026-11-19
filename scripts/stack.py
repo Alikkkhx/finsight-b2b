@@ -131,6 +131,7 @@ def main():
                 "apps/api/tests/integration/dataset_preview_http.py",
                 "apps/api/tests/integration/dataset_mapping_http.py",
                 "apps/api/tests/integration/release_validation_http.py",
+                "apps/api/tests/integration/release_publication_http.py",
                 "apps/api/tests/integration/jobs_http.py",
                 "apps/api/tests/integration/staff_http.py",
                 "-q",

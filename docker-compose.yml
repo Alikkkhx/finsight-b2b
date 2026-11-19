@@ -156,7 +156,7 @@ services:
     image: haproxy:3.2.26-alpine@sha256:5893840576071e6217cd52ebdcc14f454c6f7a631056fa6f4e0f40d3cac4215b
     user: haproxy
     labels:
-      org.finsight.edge-route-revision: "2.13"
+      org.finsight.edge-route-revision: "2.14"
     environment:
       FINSIGHT_SITE_AUTHORITY: "127.0.0.1:${FINSIGHT_WEB_PORT:-3000}"
     networks: [edge, backend]

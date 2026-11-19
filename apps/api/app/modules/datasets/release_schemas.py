@@ -43,7 +43,7 @@ class DraftDisbursements(BaseModel):
     mapping_version: MappingVersion
 
 
-class DraftReleaseResponse(BaseModel):
+class DataReleaseResponse(BaseModel):
     release_id: UUID
     branch_id: UUID
     coverage_start: date
@@ -51,6 +51,14 @@ class DraftReleaseResponse(BaseModel):
     disbursements: DraftDisbursements
     applications: ReferenceFile
     loans: ReferenceFile
-    state: Literal["draft"]
+    state: Literal["draft", "published"]
     created_by: UUID
     created_at: datetime
+
+
+class DraftReleaseResponse(DataReleaseResponse):
+    state: Literal["draft"]
+
+
+class PublishedReleaseResponse(DataReleaseResponse):
+    state: Literal["published"]
